@@ -64,7 +64,7 @@ import pandas as pd
 MODEL_LABEL = "gemini_3_1_pro"          # name used in the dataset (matches the pilot)
 MODEL_NAME = "Gemini 3.1 Pro"
 PROVIDER = "google"
-API_MODEL = "gemini-3.1-pro"        # provider's model ID: CHECK with --list-models before the full run
+API_MODEL = "gemini-3.1-pro-preview"      # provider's model ID: CHECK with --list-models before the full run
 API_KEY_ENV = "GEMINI_API_KEY"
 MAX_TOKENS = 8000
 REUSE_PILOT = False            # True = skip the 50 pilot scenarios (pilot answers are reused)
