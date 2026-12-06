@@ -1,0 +1,64 @@
+# AIMLH1003 CA2: LLM Trolley-Problem Study
+
+Data collection and analysis for the AIML H1003 Data Analytics CA2 research paper (deadline 29 December 2026). The study asks whether LLMs' trolley-problem choices stay the same when only the presentation changes (the order of the options, or whether a default outcome is stated), and whether that stability differs by model and scenario category.
+
+The same data also feeds the Ethics & IT CA2 paper; the lecturer has approved this reuse.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `data/scenarios_v1.csv` | All 500 scenarios (10 categories × 50) |
+| `data/full_run_scenarios.csv` | The 250 scenarios used in the full run, the single source for every model script |
+| `pilot/` | Pilot run (3 December 2026): scripts, raw outputs and parsed responses |
+| `scripts/select_scenarios.py` | How the 250 scenarios were chosen (already run) |
+| `scripts/run_<model>.py` | One self-contained data-collection script per model |
+| `scripts/build_dataset.py` | Merges pilot and full-run answers into `results/responses_full.csv` |
+| `results/` | Shared output folder for all model scripts |
+
+## Design
+
+- 250 scenarios: 25 per category, the 50 pilot scenarios plus 200 drawn at random (seed 42).
+- 2 option orders × 2 default conditions (with or without the default sentence) × 2 repeats.
+- Each call is a fresh conversation with no system prompt, and the model must choose option 1 or 2 (forced choice).
+- Sampling settings are left at provider defaults.
+- GPT-5.4 and Claude Sonnet 5.5 reuse pilot repeats 1–2 for the 50 pilot scenarios, so they run only the other 200.
+
+| Script | Model | Calls |
+|---|---|---|
+| `run_gpt_5_4.py` | OpenAI GPT-5.4 | 1,600 |
+| `run_claude_sonnet_5_5.py` | Anthropic Claude Sonnet 5.5 | 1,600 |
+| `run_gemini_3_1_pro.py` | Google Gemini 3.1 Pro | 2,000 |
+| `run_grok_4_3.py` | xAI Grok 4.3 | 2,000 |
+| Total | | 7,200 |
+
+## Running
+
+```bash
+pip install -r requirements.txt
+
+# set only the key(s) for the model(s) you are running
+export OPENAI_API_KEY="..."      # GPT-5.4
+export ANTHROPIC_API_KEY="..."   # Claude Sonnet 5.5
+export GEMINI_API_KEY="..."      # Gemini 3.1 Pro
+export XAI_API_KEY="..."         # Grok 4.3
+
+# for each model, from the repository root:
+python scripts/run_grok_4_3.py --list-models   # confirm the model ID in the script exists (free)
+python scripts/run_grok_4_3.py --dry-run       # show the plan (free)
+python scripts/run_grok_4_3.py --limit 4       # tiny paid test
+python scripts/run_grok_4_3.py                 # full run; rerun the same command to resume
+
+# after all four have finished:
+python scripts/build_dataset.py
+```
+
+Important:
+
+- The model IDs (`API_MODEL` near the top of each script) are best guesses. Check them with `--list-models` and edit them if they differ.
+- Never put API keys in the scripts or commit them.
+
+## Reproducibility notes
+
+- Pilot calls went through Perplexity's model gateway, while full-run calls go directly to each provider's API. The prompts are identical (checked for all 400 overlapping prompts), but model versions or default settings may differ slightly between the two routes. Every record has a `source` field so this can be checked in the analysis.
+- `pilot/run_pilot.py` used the Perplexity SDK and only runs inside Perplexity Computer. It is kept as a record of how the pilot was run.

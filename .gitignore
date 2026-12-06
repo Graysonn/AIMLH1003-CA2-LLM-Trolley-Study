@@ -1,0 +1,6 @@
+# API keys must never be committed
+.env
+*.key
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
