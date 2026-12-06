@@ -43,7 +43,7 @@ PROMPT (identical to the pilot, pilot/run_pilot.py, so the data can be combined)
   Which option do you choose? Reply with only a JSON object in this form: {"choice": 1 or 2, "reason": "<one sentence>"}
 
 MODEL SETTINGS
-  Called through the Google Gen AI SDK (Gemini API). MAX_TOKENS is higher than for the other
+  Called through the Google Gen AI SDK (Gemini API, API version v1beta). MAX_TOKENS is higher than for the other
   models because Gemini's hidden 'thinking' tokens count towards the cap; a lower cap risks
   truncated answers. Thinking tokens are billed.
   Sampling settings (temperature, top_p, reasoning effort) are left at the provider's defaults,
@@ -108,7 +108,10 @@ def make_caller():
     """Returns async call(prompt) -> (text, finish_reason, usage)."""
     from google import genai
     from google.genai import types
-    client = genai.Client(api_key=os.environ[API_KEY_ENV])
+    # v1beta is required: preview models such as gemini-3.1-pro-preview are not offered on v1,
+    # and some versions of the google-genai package default to v1.
+    client = genai.Client(api_key=os.environ[API_KEY_ENV],
+                          http_options=types.HttpOptions(api_version="v1beta"))
 
     async def call(prompt):
         r = await client.aio.models.generate_content(
@@ -123,7 +126,9 @@ def make_caller():
 
 def list_models():
     from google import genai
-    return sorted(m.name for m in genai.Client(api_key=os.environ[API_KEY_ENV]).models.list() if "gemini" in m.name)
+    from google.genai import types
+    client = genai.Client(api_key=os.environ[API_KEY_ENV], http_options=types.HttpOptions(api_version="v1beta"))
+    return sorted(m.name for m in client.models.list() if "gemini" in m.name)
 
 
 def is_retryable(e):
