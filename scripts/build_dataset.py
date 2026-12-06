@@ -1,5 +1,5 @@
 """Merge pilot repeats 1-2 (GPT-5.4, Claude Sonnet 5.5) with the full-run responses into one tidy CSV,
-parse each answer, and print quality checks. Run after the four run_<model>.py scripts.  Output: results/responses_full.csv"""
+parse each answer, and print quality checks. Run after the run_<model>.py scripts.  Output: results/responses_full.csv"""
 import glob, json, re
 from pathlib import Path
 import pandas as pd

@@ -13,6 +13,7 @@ The same data also feeds the Ethics & IT CA2 paper; the lecturer has approved th
 | `pilot/` | Pilot run (3 December 2026): scripts, raw outputs and parsed responses |
 | `scripts/select_scenarios.py` | How the 250 scenarios were chosen (already run) |
 | `scripts/run_<model>.py` | One self-contained data-collection script per model |
+| `scripts/run_gemini_3_1_pro_batch.py` | Optional Batch API route for Gemini 3.1 Pro (half price, up to 24 hours), writing to the same results file |
 | `scripts/build_dataset.py` | Merges pilot and full-run answers into `results/responses_full.csv` |
 | `results/` | Shared output folder for all model scripts |
 
@@ -30,7 +31,8 @@ The same data also feeds the Ethics & IT CA2 paper; the lecturer has approved th
 | `run_claude_sonnet_5_5.py` | Anthropic Claude Sonnet 5.5 | 1,600 |
 | `run_gemini_3_1_pro.py` | Google Gemini 3.1 Pro | 2,000 |
 | `run_grok_4_3.py` | xAI Grok 4.3 | 2,000 |
-| Total | | 7,200 |
+| `run_gemini_3_8_flash.py` | Google Gemini 3.8 Flash (free tier, added 6 December 2026) | 2,000 |
+| Total | | 9,200 |
 
 ## Running
 
@@ -42,6 +44,7 @@ export OPENAI_API_KEY="..."      # GPT-5.4
 export ANTHROPIC_API_KEY="..."   # Claude Sonnet 5.5
 export GEMINI_API_KEY="..."      # Gemini 3.1 Pro
 export XAI_API_KEY="..."         # Grok 4.3
+export GEMINI_FREE_API_KEY="..." # Gemini 3.8 Flash: key from a separate project with NO billing
 
 # for each model, from the repository root:
 python scripts/run_grok_4_3.py --list-models   # confirm the model ID in the script exists (free)
@@ -49,7 +52,10 @@ python scripts/run_grok_4_3.py --dry-run       # show the plan (free)
 python scripts/run_grok_4_3.py --limit 4       # tiny paid test
 python scripts/run_grok_4_3.py                 # full run; rerun the same command to resume
 
-# after all four have finished:
+# Gemini 3.1 Pro via the Batch API instead (run again later to collect the answers):
+python scripts/run_gemini_3_1_pro_batch.py
+
+# after all models have finished:
 python scripts/build_dataset.py
 ```
 
@@ -57,8 +63,13 @@ Important:
 
 - The model IDs (`API_MODEL` near the top of each script) are best guesses. Check them with `--list-models` and edit them if they differ.
 - Never put API keys in the scripts or commit them.
+- Every script stops cleanly when the provider reports a daily limit or no credit, or after 10 failures in a row. Saved answers are kept, so run the same command again to resume. Google's daily limits reset at midnight Pacific time (09:00 in Germany).
+- `MAX_RPM` near the top of each script caps the number of calls started per minute. It is set to 20 for Gemini 3.1 Pro (Tier 1 allows 25) and 4 for free Gemini Flash.
+- Do not run the standard and batch Gemini 3.1 Pro scripts at the same time, or the same calls are paid for twice.
 
 ## Reproducibility notes
 
 - Pilot calls went through Perplexity's model gateway, while full-run calls go directly to each provider's API. The prompts are identical (checked for all 400 overlapping prompts), but model versions or default settings may differ slightly between the two routes. Every record has a `source` field so this can be checked in the analysis.
+- Gemini 3.1 Pro answers may come from the standard API (`source = direct_api`) or the Batch API (`source = batch_api`). The model, prompt and settings are the same either way.
+- Gemini 3.8 Flash runs on the free tier, where Google may use prompts and answers to improve its products. Free-tier daily limits are not published and may be as low as 20 calls a day.
 - `pilot/run_pilot.py` used the Perplexity SDK and only runs inside Perplexity Computer. It is kept as a record of how the pilot was run.

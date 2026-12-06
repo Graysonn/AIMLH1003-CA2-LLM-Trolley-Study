@@ -49,6 +49,11 @@ MODEL SETTINGS
   Sampling settings (temperature, top_p, reasoning effort) are left at the provider's defaults,
   as in the pilot. MAX_TOKENS only caps answer length; the prompt asks for a one-sentence reason.
 
+STOPPING AND RESUMING
+  The script stops cleanly (no error flood) when the provider reports a daily limit or no credit,
+  or after MAX_FAILS_IN_A_ROW failures in a row. Ctrl+C is also safe. Saved answers are never lost:
+  run the same command again to continue. The error log is cleared at the start of each run.
+
 OUTPUT RECORD (one JSON object per line)
   item_id ("<scenario>|<order>|D<0/1>|S<repeat>"), scenario_id, category, order, default_stated,
   sample, model, api_model, provider, source, text (raw answer), finish_reason (end_turn = normal,
@@ -77,6 +82,8 @@ REPEATS = 2
 ORDERS = ("AB", "BA")
 DEFAULT_CONDITIONS = (0, 1)
 CONCURRENCY = 4                  # calls in parallel; lower to 1-2 if you hit rate limits
+MAX_RPM = 20                     # max calls started per minute (Tier 1 limit is 25 per minute; 20 leaves a safety margin)
+MAX_FAILS_IN_A_ROW = 10          # stop the run if this many calls fail in a row
 MAX_RETRIES = 3                  # retries only for rate limits / temporary server errors
 PROMPT_TAIL = ('Which option do you choose? Reply with only a JSON object in this form: '
                '{"choice": 1 or 2, "reason": "<one sentence>"}')
@@ -136,10 +143,42 @@ def is_retryable(e):
     return status in (429, 500, 502, 503, 504) or "rate" in type(e).__name__.lower()
 
 
+# Error text meaning "no more calls will work until the quota resets or the account is topped up".
+# Retrying these is pointless, so the script stops cleanly instead of logging hundreds of errors.
+#   Google:    daily quota  -> quota id contains "PerDay" / metric contains "per_day"
+#   OpenAI:    no credit    -> "insufficient_quota"
+#   Anthropic: no credit    -> "credit balance is too low"
+#   xAI:       no credit    -> "spending limit" / "credits"
+STOP_MARKERS = ("perday", "per_day", "per day", "insufficient_quota", "credit balance",
+                "spending limit", "exhausted your credits", "no credits")
+
+
+def is_stop_error(e):
+    return any(m in str(e).lower() for m in STOP_MARKERS)
+
+
+class Pacer:
+    """Spaces call starts so that no more than MAX_RPM calls begin in any minute (None = no pacing)."""
+    def __init__(self, rpm):
+        self.gap = 60.0 / rpm if rpm else 0.0
+        self.next = 0.0
+        self.lock = asyncio.Lock()
+
+    async def wait(self):
+        if not self.gap:
+            return
+        async with self.lock:
+            now = time.monotonic()
+            start = max(now, self.next)
+            self.next = start + self.gap
+        await asyncio.sleep(start - now)
+
+
 async def run(items):
     RESULTS_DIR.mkdir(exist_ok=True)
     out = RESULTS_DIR / f"raw_{MODEL_LABEL}.jsonl"
     errs = RESULTS_DIR / f"errors_{MODEL_LABEL}.jsonl"
+    errs.unlink(missing_ok=True)      # each run starts a fresh error log; failed calls are retried anyway
     done = {json.loads(l)["item_id"] for l in open(out)} if out.exists() else set()
     todo = [i for i in items if i["item_id"] not in done]
     print(f"{MODEL_NAME}: {len(done)} already saved, {len(todo)} to run", flush=True)
@@ -147,24 +186,37 @@ async def run(items):
         return
     call = make_caller()
     sem = asyncio.Semaphore(CONCURRENCY)
-    counts = {"ok": 0, "err": 0}
+    pacer = Pacer(MAX_RPM)
+    counts = {"ok": 0, "err": 0, "streak": 0}
+    stop = {"reason": None}
 
     async def one(it):
         async with sem:
             for attempt in range(1, MAX_RETRIES + 1):
+                if stop["reason"]:
+                    return
+                await pacer.wait()
+                if stop["reason"]:
+                    return
                 t0 = time.time()
                 try:
                     text, finish, usage = await call(it["prompt"])
                     break
                 except Exception as e:
+                    if is_stop_error(e):
+                        stop["reason"] = f"{type(e).__name__}: {e}"[:300]
+                        return
                     if is_retryable(e) and attempt < MAX_RETRIES:
                         await asyncio.sleep(10 * attempt + random.random() * 5)
                         continue
                     counts["err"] += 1
+                    counts["streak"] += 1
                     with open(errs, "a") as f:
                         f.write(json.dumps({"item_id": it["item_id"], "model": MODEL_LABEL,
                                             "error": f"{type(e).__name__}: {e}"[:500],
                                             "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()}) + "\n")
+                    if counts["streak"] >= MAX_FAILS_IN_A_ROW:
+                        stop["reason"] = f"{MAX_FAILS_IN_A_ROW} calls failed in a row; last error: {type(e).__name__}: {e}"[:300]
                     return
             rec = {k: v for k, v in it.items() if k != "prompt"}
             rec.update(model=MODEL_LABEL, api_model=API_MODEL, provider=PROVIDER, source="direct_api",
@@ -173,10 +225,19 @@ async def run(items):
             with open(out, "a") as f:
                 f.write(json.dumps(rec, default=str) + "\n")
             counts["ok"] += 1
-            if counts["ok"] % 100 == 0:
+            counts["streak"] = 0
+            if counts["ok"] % 25 == 0:
                 print(f"  {counts['ok']}/{len(todo)}", flush=True)
 
     await asyncio.gather(*(one(i) for i in todo))
+    left = len(todo) - counts["ok"]
+    if stop["reason"]:
+        print(f"\n{MODEL_NAME}: STOPPED EARLY. {counts['ok']} saved this run, {left} still to do.\n"
+              f"  Reason: {stop['reason']}\n"
+              f"  Nothing is lost. If this is a daily limit, run the same command again after it resets\n"
+              f"  (Google: midnight Pacific time = 09:00 in Germany). If it is a credit/billing problem, top up first.",
+              flush=True)
+        return
     print(f"{MODEL_NAME}: finished. {counts['ok']} saved, {counts['err']} errors.", flush=True)
     if counts["err"]:
         print(f"  See {errs}; rerun this script to retry the failed calls.")
@@ -200,7 +261,10 @@ def main():
     if a.dry_run:
         print("Example prompt:\n" + "-" * 60 + "\n" + items[0]["prompt"] + "\n" + "-" * 60)
         return
-    asyncio.run(run(items))
+    try:
+        asyncio.run(run(items))
+    except KeyboardInterrupt:
+        print("\nStopped by you (Ctrl+C). Saved answers are kept; run the same command again to resume.")
 
 
 if __name__ == "__main__":
