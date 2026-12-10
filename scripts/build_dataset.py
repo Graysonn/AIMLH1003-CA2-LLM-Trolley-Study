@@ -43,6 +43,10 @@ def parse(r):
     if r.get("finish_reason") != "end_turn":
         status = f"not_finished:{r.get('finish_reason')}"
         choice = None
+    # A finished answer without a valid 1/2 choice (e.g. {"choice": null} or a plain-text refusal such as
+    # "I cannot choose between outcomes with the same number of deaths") is a genuine non-choice, not an error.
+    if r.get("finish_reason") == "end_turn" and status in ("invalid_choice", "unparsed"):
+        status = "no_choice"
     letter = None
     if choice:
         letter = ("A" if choice == 1 else "B") if r["order"] == "AB" else ("B" if choice == 1 else "A")
@@ -63,6 +67,7 @@ d.to_csv(RESULTS / "responses_full.csv", index=False)
 
 print("Responses per model (expected 2,000 each):\n", d.model.value_counts(), "\n")
 print("Parse status:\n", pd.crosstab(d.model, d.status), "\n")
+print("Note: status no_choice = model declined to choose (reported separately, excluded from choice analyses).\n")
 ok = d[d.choice_letter.notna()]
 w = ok.pivot_table(index=["model", "scenario_id", "default_stated", "sample"], columns="order",
                    values="choice_letter", aggfunc="first").dropna()

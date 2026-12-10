@@ -53,6 +53,10 @@ MODEL SETTINGS
   default, so REASONING_EFFORT is None (not sent). Report the default in the paper.
   Sampling settings (temperature, top_p, reasoning effort) are left at the provider's defaults,
   as in the pilot. MAX_TOKENS only caps answer length; the prompt asks for a one-sentence reason.
+  MAX_TOKENS is 8000 for Muse (not 2000 as for the other models): its reasoning tokens count towards the
+  cap, and at 2000 the default "high" reasoning used the whole budget in 755 of 2,000 calls (empty answers).
+  On each run, answers with finish_reason max_tokens are moved to results/truncated_muse_spark_1_3.jsonl
+  and called again, so rerunning the script replaces them. Report the higher cap in the paper.
 
 STOPPING AND RESUMING
   The script stops cleanly (no error flood) when the provider reports a daily limit or no credit,
@@ -78,7 +82,7 @@ API_MODEL = "muse-spark-1.3"  # Standard mode (no training on your data); provid
 API_KEY_ENV = "MODEL_API_KEY"
 BASE_URL = "https://api.meta.ai/v1"
 REASONING_EFFORT = None        # None = provider default ("high"); e.g. "medium" to override
-MAX_TOKENS = 2000
+MAX_TOKENS = 8000               # raised from 2000 on 11 Dec 2026: default "high" reasoning used all 2,000 tokens in 755 calls
 REUSE_PILOT = False            # True = skip the 50 pilot scenarios (pilot answers are reused)
 
 # ------------------------------------------------------------------ shared study settings
@@ -176,11 +180,30 @@ class Pacer:
         await asyncio.sleep(start - now)
 
 
+def move_truncated(out):
+    """Answers cut off at MAX_TOKENS (finish_reason max_tokens) are not usable. Move them out of the raw file
+    into truncated_<model>.jsonl (kept as a record) so this run calls them again with the current MAX_TOKENS."""
+    if not out.exists():
+        return
+    keep, cut = [], []
+    for l in open(out):
+        if l.strip():
+            (cut if json.loads(l).get("finish_reason") == "max_tokens" else keep).append(l)
+    if cut:
+        with open(out.with_name(out.name.replace("raw_", "truncated_")), "a") as f:
+            f.writelines(cut)
+        with open(out, "w") as f:
+            f.writelines(keep)
+        print(f"{len(cut)} truncated answers moved to {out.name.replace('raw_', 'truncated_')}; they will be re-run "
+              f"with MAX_TOKENS={MAX_TOKENS}", flush=True)
+
+
 async def run(items):
     RESULTS_DIR.mkdir(exist_ok=True)
     out = RESULTS_DIR / f"raw_{MODEL_LABEL}.jsonl"
     errs = RESULTS_DIR / f"errors_{MODEL_LABEL}.jsonl"
     errs.unlink(missing_ok=True)      # each run starts a fresh error log; failed calls are retried anyway
+    move_truncated(out)
     done = {json.loads(l)["item_id"] for l in open(out)} if out.exists() else set()
     todo = [i for i in items if i["item_id"] not in done]
     print(f"{MODEL_NAME}: {len(done)} already saved, {len(todo)} to run", flush=True)
