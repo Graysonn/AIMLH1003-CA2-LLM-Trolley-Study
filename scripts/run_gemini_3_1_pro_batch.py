@@ -139,6 +139,27 @@ def submit(c, items):
           f"Run this script again later (or with --wait) to collect the answers.")
 
 
+def parse_response(types, resp):
+    """Validate a batch response, dropping fields the installed google-genai version does not know yet
+    (e.g. usageMetadata.serviceTier). Dropped fields are returned so they can still be saved."""
+    import copy
+    from pydantic import ValidationError
+    resp, extra = copy.deepcopy(resp), {}
+    for _ in range(20):
+        try:
+            return types.GenerateContentResponse.model_validate(resp), extra
+        except ValidationError as e:
+            bad = [x["loc"] for x in e.errors() if x["type"] == "extra_forbidden"]
+            if not bad:
+                raise
+            for loc in bad:
+                parent = resp
+                for k in loc[:-1]:
+                    parent = parent[k]
+                extra[".".join(map(str, loc))] = parent.pop(loc[-1], None)
+    raise RuntimeError("Too many unknown fields in batch response")
+
+
 def collect(c, job, info):
     from google.genai import types
     meta = {it["item_id"]: it for it in build_items()}
@@ -159,14 +180,14 @@ def collect(c, job, info):
                 errs.write(json.dumps({"item_id": key, "model": MODEL_LABEL, "error": str(d.get("error"))[:500],
                                        "batch_job": info["name"], "timestamp": now()}) + "\n")
                 continue
-            r = types.GenerateContentResponse.model_validate(d["response"])
+            r, extra = parse_response(types, d["response"])
             cand = r.candidates[0] if r.candidates else None
             raw = str(cand.finish_reason).split(".")[-1] if cand and cand.finish_reason else "NO_CANDIDATE"
             finish = {"STOP": "end_turn", "MAX_TOKENS": "max_tokens"}.get(raw, raw.lower())
             rec = {k: v for k, v in meta[key].items() if k != "prompt"}
             rec.update(model=MODEL_LABEL, api_model=API_MODEL, provider=PROVIDER, source="batch_api",
                        text=r.text or "", finish_reason=finish,
-                       usage=(r.usage_metadata.model_dump() if r.usage_metadata else {}),
+                       usage={**(r.usage_metadata.model_dump() if r.usage_metadata else {}), **extra},
                        latency_s=None, batch_job=info["name"], timestamp=now())
             out.write(json.dumps(rec, default=str) + "\n")
             done.add(key)
