@@ -32,7 +32,8 @@ The same data also feeds the Ethics & IT CA2 paper; the lecturer has approved th
 | `run_gemini_3_1_pro.py` | Google Gemini 3.1 Pro | 2,000 |
 | `run_grok_4_3.py` | xAI Grok 4.3 | 2,000 |
 | `run_gemini_3_8_flash.py` | Google Gemini 3.8 Flash (free tier, added 6 December 2026) | 2,000 |
-| Total | | 9,200 |
+| `run_muse_spark_1_3.py` | Meta Muse Spark 1.3 (Standard mode, added 10 December 2026) | 2,000 |
+| Total | | 11,200 |
 
 ## Running
 
@@ -45,6 +46,7 @@ export ANTHROPIC_API_KEY="..."   # Claude Sonnet 5.5
 export GEMINI_API_KEY="..."      # Gemini 3.1 Pro
 export XAI_API_KEY="..."         # Grok 4.3
 export GEMINI_FREE_API_KEY="..." # Gemini 3.8 Flash: key from a separate project with NO billing
+export MODEL_API_KEY="..."       # Muse Spark 1.3 (Meta Model API)
 
 # for each model, from the repository root:
 python scripts/run_grok_4_3.py --list-models   # confirm the model ID in the script exists (free)
@@ -68,6 +70,8 @@ Important:
 - Do not run the standard and batch Gemini 3.1 Pro scripts at the same time, or the same calls are paid for twice.
 
 ## Reproducibility notes
+
+- Muse Spark 1.3 runs in Standard mode (`muse-spark-1.3`), so Meta does not train on the prompts or answers. The script refuses Contributor-mode IDs. Its reasoning effort is left at Meta's default ("high"), in line with the provider-defaults rule.
 
 - Pilot calls went through Perplexity's model gateway, while full-run calls go directly to each provider's API. The prompts are identical (checked for all 400 overlapping prompts), but model versions or default settings may differ slightly between the two routes. Every record has a `source` field so this can be checked in the analysis.
 - Gemini 3.1 Pro answers may come from the standard API (`source = direct_api`) or the Batch API (`source = batch_api`). The model, prompt and settings are the same either way.
