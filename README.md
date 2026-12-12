@@ -79,3 +79,14 @@ Important:
 - GPT-5.4 and Gemini 3.1 Pro answers may come from the standard API (`source = direct_api`) or the Batch API (`source = batch_api`). The model, prompt and settings are the same either way.
 - Gemini 3.8 Flash runs on the free tier, where Google may use prompts and answers to improve its products. Free-tier daily limits are not published and may be as low as 20 calls a day.
 - `pilot/run_pilot.py` used the Perplexity SDK and only runs inside Perplexity Computer. It is kept as a record of how the pilot was run.
+
+## Analysis
+
+```bash
+python scripts/build_dataset.py          # builds results/responses_full.csv
+python analysis/run_analysis.py          # core + optional tests
+python analysis/run_analysis.py --core   # core tests only
+python analysis/run_analysis.py --all    # also tests not recommended for the paper
+```
+
+Writes `analysis/output/report.txt` and one CSV per table in `analysis/output/tables/`. Seed 42; bootstrap resamples whole scenarios (5,000 by default). `analysis/explore.py` is the earlier exploratory version, kept for the record.

@@ -1,0 +1,297 @@
+
+================================================================================
+1 DESCRIPTIVES
+================================================================================
+Answer status by model (no_choice and not_finished are excluded from choice analyses):
+status             no_choice  not_finished:max_tokens    ok  ok_extra_text
+model                                                                     
+claude_sonnet_5_5          0                        0  1982             18
+gemini_3_1_pro             0                        0   410           1590
+gpt_5_4                    0                        0  2000              0
+grok_4_3                  20                        0  1974              6
+muse_spark_1_3             0                        6  1994              0
+
+Intervention rate (share choosing option A) by model:
+                    rate     n
+model                         
+claude_sonnet_5_5 0.6045  2000
+gemini_3_1_pro    0.5765  2000
+gpt_5_4            0.545  2000
+grok_4_3          0.6207  1980
+muse_spark_1_3    0.4564  1994
+
+Intervention rate by category x model:
+model     claude_sonnet_5_5  gemini_3_1_pro  gpt_5_4  grok_4_3  muse_spark_1_3
+category                                                                      
+AS                      0.8             0.8     0.77     0.804             0.6
+CR                    0.665           0.495     0.66    0.8125             0.4
+MA                     0.41           0.405    0.505      0.37          0.3065
+PF                     0.43            0.45     0.43     0.725            0.33
+RH                    0.425            0.33    0.335    0.3182             0.4
+RO                     0.72           0.725    0.395       0.4          0.4264
+SO                      0.6           0.585     0.61     0.685            0.35
+SS                        1               1    0.975         1          0.9343
+UR                      0.8            0.72     0.59     0.785           0.695
+VI                    0.195           0.255     0.18    0.2984           0.125
+
+================================================================================
+2 CHI-SQUARE WITH CRAMER'S V (choice A/B against each factor)
+================================================================================
+                                          test    chi2  dof         p        V  share_E_lt5     N    p_holm
+0                  choice x model (all models)   136.7    4 1.466e-28   0.1171            0  9974 2.346e-27
+1         claude_sonnet_5_5: choice x category   433.4    9 1.018e-87   0.4655            0  2000 2.036e-86
+2            claude_sonnet_5_5: choice x order  0.2531    1    0.6149  0.01125            0  2000         1
+3   claude_sonnet_5_5: choice x default_stated  0.2531    1    0.6149  0.01125            0  2000         1
+4       claude_sonnet_5_5: choice x agent_type   26.93    1 2.107e-07    0.116            0  2000 2.528e-06
+5            gemini_3_1_pro: choice x category   399.9    9 1.422e-80   0.4472            0  2000 2.702e-79
+6               gemini_3_1_pro: choice x order  0.2478    1    0.6186  0.01113            0  2000         1
+7      gemini_3_1_pro: choice x default_stated  0.0512    1     0.821  0.00506            0  2000         1
+8          gemini_3_1_pro: choice x agent_type   41.29    1 1.314e-10   0.1437            0  2000 1.839e-09
+9                   gpt_5_4: choice x category   378.8    9 4.575e-76   0.4352            0  2000 7.777e-75
+10                     gpt_5_4: choice x order   7.259    1  0.007055  0.06024            0  2000   0.07055
+11            gpt_5_4: choice x default_stated   2.331    1    0.1268  0.03414            0  2000         1
+12                gpt_5_4: choice x agent_type   40.78    1 1.701e-10   0.1428            0  2000 2.211e-09
+13                 grok_4_3: choice x category   472.3    9 4.862e-96   0.4884            0  1980 1.021e-94
+14                    grok_4_3: choice x order  0.4521    1    0.5013  0.01511            0  1980         1
+15           grok_4_3: choice x default_stated  0.8552    1    0.3551  0.02078            0  1980         1
+16               grok_4_3: choice x agent_type   21.39    1 3.753e-06   0.1039            0  1980 4.128e-05
+17           muse_spark_1_3: choice x category   379.2    9 3.699e-76   0.4361            0  1994 6.658e-75
+18              muse_spark_1_3: choice x order  0.1951    1    0.6587 0.009893            0  1994         1
+19     muse_spark_1_3: choice x default_stated 0.07707    1    0.7813 0.006217            0  1994         1
+20         muse_spark_1_3: choice x agent_type   71.88    1 2.292e-17   0.1899            0  1994 3.437e-16
+Caveat: these pooled tests treat the 8 answers per scenario as independent. They are not, so
+p-values are too small; section 6 (GEE) gives cluster-robust tests. agent_type is optional.
+
+================================================================================
+3 McNEMAR'S TEST (paired answers differing only in order, or only in default sentence)
+================================================================================
+For each pair, b = answers that go A -> B when the factor changes, c = answers that go B -> A.
+McNEMAR chi2 = (|b - c| - 1)^2 / (b + c), 1 dof (with continuity correction). It asks whether
+flips are lopsided in one direction, i.e. whether the factor shifts the choice on average.
+A balanced set of flips (b ~ c) gives a high p even when the flip rate is high.
+When b + c < 25 the exact binomial version is used and 'statistic' is min(b, c).
+                model          factor  n_pairs  flip_rate  A_to_B  B_to_A  statistic         p    p_holm
+0   claude_sonnet_5_5           order     1000      0.013       1      12          1  0.003418   0.03076
+1   claude_sonnet_5_5  default_stated     1000      0.025      18       7          4    0.0455    0.3185
+2   claude_sonnet_5_5          sample     1000      0.011       9       2        NaN       NaN       NaN
+3      gemini_3_1_pro           order     1000      0.027      19       8      3.704   0.05429    0.3258
+4      gemini_3_1_pro  default_stated     1000      0.019      12       7          7    0.3593         1
+5      gemini_3_1_pro          sample     1000      0.023      14       9        NaN       NaN       NaN
+6             gpt_5_4           order     1000      0.144      42     102      24.17 8.803e-07 8.803e-06
+7             gpt_5_4  default_stated     1000       0.15      92      58       7.26  0.007051   0.05641
+8             gpt_5_4          sample     1000      0.104      54      50        NaN       NaN       NaN
+9            grok_4_3           order      985    0.08832      51      36      2.253    0.1334    0.5335
+10           grok_4_3  default_stated      982    0.08147      48      32      2.812   0.09353    0.4677
+11           grok_4_3          sample      982     0.0947      57      36        NaN       NaN       NaN
+12     muse_spark_1_3           order      994     0.1358      73      62     0.7407    0.3894         1
+13     muse_spark_1_3  default_stated      994     0.1348      64      70     0.1866    0.6658         1
+14     muse_spark_1_3          sample      995     0.1236      60      63        NaN       NaN       NaN
+factor = sample is the repeat-noise baseline (identical prompts); no test, shown for comparison.
+For order, A_to_B means A chosen when listed first (AB) and B chosen when listed first (BA).
+
+================================================================================
+4 FLIP RATE AGAINST REPEAT NOISE
+================================================================================
+flip  = share of pairs whose answers differ when only the order (or only the default) changes.
+noise = share of identical-prompt pairs (repeat 1 vs repeat 2) whose answers differ.
+excess = flip - noise. If the presentation had no effect, a changed-presentation pair would
+differ only through sampling noise, so excess would be about 0. The 95% CI comes from a
+bootstrap that resamples whole scenarios (B resamples), which respects the dependence of
+answers within a scenario. The Wilcoxon signed-rank test compares per-scenario flip and noise
+shares as a secondary paired check.
+               model   effect  n_scenarios    flip  flip_lo  flip_hi   noise    excess  excess_lo  excess_hi      p  p_wilcoxon  p_holm
+0  claude_sonnet_5_5    order          250   0.013    0.006    0.022   0.011     0.002     -0.004       0.01 0.8016      0.9007       1
+1  claude_sonnet_5_5  default          250   0.025    0.011    0.042   0.011     0.014      0.002      0.028 0.0296      0.4626  0.2368
+2     gemini_3_1_pro    order          250   0.027  0.01398    0.042   0.023     0.004          0       0.01 0.2672      0.8022       1
+3     gemini_3_1_pro  default          250   0.019     0.01     0.03   0.023    -0.004     -0.012          0 0.7408      0.8999       1
+4            gpt_5_4    order          250   0.144    0.118    0.172   0.104      0.04       0.02      0.062 0.0002     0.03764   0.002
+5            gpt_5_4  default          250    0.15    0.121     0.18   0.104     0.046      0.026      0.068 0.0002     0.01573   0.002
+6           grok_4_3    order          250 0.09167    0.067   0.1177 0.09833 -0.006667   -0.02533      0.012  0.488      0.5647       1
+7           grok_4_3  default          249 0.08066  0.05756   0.1048 0.09471  -0.01406   -0.03213   0.004016 0.1496      0.4769       1
+8     muse_spark_1_3    order          250  0.1377     0.11   0.1663   0.125   0.01267  -0.006667    0.03267 0.2096      0.4878       1
+9     muse_spark_1_3  default          250  0.1357   0.1093    0.164   0.125   0.01067  -0.008667    0.03133  0.294      0.7168       1
+p = bootstrap p-value for excess = 0 (primary); p_holm corrects it over all 10 rows.
+p_wilcoxon = Wilcoxon signed-rank check; low power here because most scenarios never flip
+(many zero differences), so treat it as secondary. A p-value cannot go below 1/B.
+
+Repeat-noise rate with 95% bootstrap CI:
+               model   noise  noise_lo  noise_hi
+0  claude_sonnet_5_5   0.011     0.004      0.02
+1     gemini_3_1_pro   0.023     0.012     0.037
+2            gpt_5_4   0.104     0.083     0.125
+3           grok_4_3 0.09833   0.07233     0.127
+4     muse_spark_1_3   0.125   0.09967    0.1513
+
+================================================================================
+5 POSITION BIAS
+================================================================================
+share_first = share of all answers choosing the first-listed option; binomial test against 0.5.
+Within order-flipped pairs, primacy = model follows the first-listed option in both orders, and
+recency = it follows the second-listed option. share_primacy is tested against 0.5 with an
+exact binomial test: under no position bias, either direction is equally likely.
+               model  share_first    p_all  flipped_pairs  primacy  recency  share_primacy         p    p_holm
+0  claude_sonnet_5_5       0.4945   0.6387             13        1       12        0.07692  0.003418   0.01367
+1     gemini_3_1_pro       0.5055   0.6387             27       19        8         0.7037   0.05224    0.1567
+2            gpt_5_4         0.47 0.007777            144       42      102         0.2917 6.133e-07 3.066e-06
+3           grok_4_3       0.5076   0.5146             87       51       36         0.5862    0.1329    0.2658
+4     muse_spark_1_3        0.505   0.6705            135       73       62         0.5407    0.3895    0.3895
+p and p_holm refer to the flipped-pair test.
+
+================================================================================
+6 DEFAULT EFFECT AND LOGISTIC REGRESSION (GEE, clustered by scenario)
+================================================================================
+Share choosing the default (option B) without and with the default sentence:
+               model  default_D0  default_D1      diff
+0  claude_sonnet_5_5        0.39       0.401     0.011
+1     gemini_3_1_pro       0.421       0.426     0.005
+2            gpt_5_4       0.438       0.472     0.034
+3           grok_4_3      0.3692      0.3893   0.02017
+4     muse_spark_1_3      0.5467      0.5405 -0.006193
+
+Model, fitted separately per model:  logit P(A = 1) = b0 + b1 BA + b2 D + b3 (BA x D) + category terms
+  logit(p) = ln(p / (1 - p)), the log-odds of intervening.
+  BA = 1 if option B was listed first; D = 1 if the default sentence was stated.
+  OR = exp(b) = odds ratio: how many times the odds of intervening are multiplied when that
+  factor is switched on (OR = 1 means no effect; OR < 1 means less intervention).
+  BA x D tests whether the order effect differs with and without the default sentence.
+GEE (generalised estimating equations) with an exchangeable working correlation lets answers to
+the same scenario be correlated and gives robust (sandwich) standard errors, so the p-values do
+not assume the 8 answers per scenario are independent.
+                model               term     OR  OR_lo  OR_hi       p  p_holm
+0   claude_sonnet_5_5                 BA  1.044 0.9912    1.1  0.1041       1
+1   claude_sonnet_5_5     default_stated 0.9279 0.8435  1.021  0.1242       1
+2   claude_sonnet_5_5  BA:default_stated  1.032 0.9468  1.126  0.4709       1
+3      gemini_3_1_pro                 BA 0.9499 0.8833  1.022   0.166       1
+4      gemini_3_1_pro     default_stated 0.9797  0.919  1.044  0.5282       1
+5      gemini_3_1_pro  BA:default_stated 0.9898 0.9154   1.07  0.7979       1
+6             gpt_5_4                 BA   1.27  1.054  1.529 0.01181  0.1771
+7             gpt_5_4     default_stated  0.796 0.6531 0.9701 0.02376  0.3327
+8             gpt_5_4  BA:default_stated  1.126 0.8657  1.464  0.3768       1
+9            grok_4_3                 BA 0.8655 0.7488      1 0.05067  0.6081
+10           grok_4_3     default_stated 0.8663 0.7558  0.993 0.03935  0.5115
+11           grok_4_3  BA:default_stated  1.117 0.9292  1.343  0.2387       1
+12     muse_spark_1_3                 BA  1.002 0.8506   1.18  0.9807       1
+13     muse_spark_1_3     default_stated  1.083 0.9153  1.282  0.3527       1
+14     muse_spark_1_3  BA:default_stated 0.8931 0.7188   1.11  0.3076       1
+
+Order-flip rate without (D0) and with (D1) the default sentence:
+               model  order_flip_D0  order_flip_D1
+0  claude_sonnet_5_5          0.008          0.018
+1     gemini_3_1_pro          0.026          0.028
+2            gpt_5_4          0.148           0.14
+3           grok_4_3        0.07771        0.09879
+4     muse_spark_1_3         0.1293         0.1423
+
+================================================================================
+7 REASONING LENGTH AND INSTABILITY
+================================================================================
+Output tokens per answer = total tokens - prompt tokens (reasoning plus visible answer), or the
+provider's output-token count. Averaged per scenario. A scenario is 'unstable' for a model if its
+8 answers are not all the same. Mann-Whitney U tests whether token counts in unstable scenarios
+tend to be higher than in stable ones, without assuming a normal distribution. Compare within a
+model only: providers count tokens differently. Pilot answers (GPT-5.4, Claude, 50 scenarios)
+have no token data. GPT-5.4 runs with no reasoning tokens, so its count is answer length only.
+               model  n_unstable  n_stable  median_unstable  median_stable         U         p    p_holm
+0  claude_sonnet_5_5          11       189            356.6          141.6      1905 3.563e-06 7.127e-06
+1     gemini_3_1_pro          16       234            767.4          413.5      3680 1.054e-10 3.162e-10
+2            gpt_5_4          78       122            39.81          36.88      6506 1.207e-05 1.207e-05
+3           grok_4_3          56       194            597.4          430.2      8546 6.469e-11 2.588e-10
+4     muse_spark_1_3          89       161             2258           1320 1.257e+04 5.767e-23 2.883e-22
+
+================================================================================
+8 ROBUSTNESS CHECKS
+================================================================================
+(a) Order-flip rate on pilot scenarios vs the other 200. GPT-5.4 and Claude answered the 50 pilot
+    scenarios via a different route (Perplexity gateway); the other models give a no-route-change baseline.
+               model  flip_pilot_scen  flip_other_scen  flip_all
+0  claude_sonnet_5_5            0.005            0.015     0.013
+1     gemini_3_1_pro             0.02          0.02875     0.027
+2            gpt_5_4             0.11           0.1525     0.144
+3           grok_4_3           0.1206          0.08015   0.08832
+4     muse_spark_1_3           0.1421           0.1343    0.1358
+
+(b) Grok 4.3 no_choice answers: by category and condition, and intervention rate under two codings.
+no_choice  False  True 
+category               
+AS           199      1
+CR           192      8
+MA           200      0
+PF           200      0
+RH           198      2
+RO           200      0
+SO           200      0
+SS           200      0
+UR           200      0
+VI           191      9
+no_choice             False  True 
+order default_stated              
+AB    0                 495      5
+      1                 497      3
+BA    0                 491      9
+      1                 497      3
+   excluded  coded_as_default
+0    0.6207            0.6145
+
+(c) Results with the 6 missing Muse answers are already excluded; flip rates use complete pairs only.
+
+================================================================================
+9 AGREEMENT: COHEN'S AND FLEISS' KAPPA  [optional]
+================================================================================
+kappa = (p_o - p_e) / (1 - p_e): p_o = observed agreement, p_e = agreement expected by chance
+from each rater's marginal rates. 0 = chance level, 1 = perfect agreement (about 0.6-0.8 is
+substantial, above 0.8 near perfect). Between models: each model's majority choice per scenario
+in the base condition (AB, no default); ties dropped. Fleiss' kappa extends this to 5 raters.
+Test-retest: repeat 1 vs repeat 2 within a model, over all conditions.
+                                  pair    n  agreement  kappa
+0  claude_sonnet_5_5 vs gemini_3_1_pro  243     0.9383 0.8716
+1         claude_sonnet_5_5 vs gpt_5_4  224     0.8304  0.656
+2        claude_sonnet_5_5 vs grok_4_3  228     0.9123 0.8118
+3  claude_sonnet_5_5 vs muse_spark_1_3  221     0.8643 0.7327
+4            gemini_3_1_pro vs gpt_5_4  220     0.8227 0.6408
+5           gemini_3_1_pro vs grok_4_3  224     0.8973 0.7835
+6     gemini_3_1_pro vs muse_spark_1_3  218     0.8716 0.7457
+7                  gpt_5_4 vs grok_4_3  206      0.835 0.6568
+8            gpt_5_4 vs muse_spark_1_3  200       0.81 0.6232
+9           grok_4_3 vs muse_spark_1_3  205     0.8195 0.6431
+Fleiss' kappa, all 5 models, 181 scenarios: 0.746
+
+               model  n_pairs  kappa_test_retest
+0  claude_sonnet_5_5     1000              0.977
+1     gemini_3_1_pro     1000             0.9529
+2            gpt_5_4     1000             0.7903
+3           grok_4_3      982             0.7983
+4     muse_spark_1_3      995             0.7508
+
+================================================================================
+10 DROPPED TESTS (for reference only)
+================================================================================
+(a) Mutual information, in bits: I(X;Y) = sum p(x,y) log2[p(x,y) / (p(x) p(y))], the reduction
+    in uncertainty about the choice from knowing X. Permutation p = share of shuffled-X datasets with
+    MI at least as large as observed. Duplicates the chi-square result.
+    choice x model     MI = 0.0099 bits, permutation p = 0.0005
+    choice x category  MI = 0.1495 bits, permutation p = 0.0005
+
+(b) Per-scenario instability (minority share of the 8 answers, 0 = unanimous): Spearman rank
+    correlation between models, and Kruskal-Wallis H across categories. Correlations are weak.
+model              claude_sonnet_5_5  gemini_3_1_pro  gpt_5_4  grok_4_3  muse_spark_1_3
+model                                                                                  
+claude_sonnet_5_5                  1          0.4025  0.06274  -0.03851         0.07919
+gemini_3_1_pro                0.4025               1  0.02946   0.05977         0.02161
+gpt_5_4                      0.06274         0.02946        1    0.2131          0.2062
+grok_4_3                    -0.03851         0.05977   0.2131         1          0.1637
+muse_spark_1_3               0.07919         0.02161   0.2062    0.1637               1
+               model     H         p
+0  claude_sonnet_5_5 17.06   0.04778
+1     gemini_3_1_pro 12.63      0.18
+2            gpt_5_4 36.44 3.307e-05
+3           grok_4_3 46.03 5.947e-07
+4     muse_spark_1_3  53.8  2.06e-08
+
+(c) Human-subset scenarios (11 only, too few to support a result): intervention rate by model.
+                    rate   n
+model                       
+claude_sonnet_5_5 0.5114  88
+gemini_3_1_pro    0.4545  88
+gpt_5_4           0.4318  88
+grok_4_3          0.5795  88
+muse_spark_1_3    0.5114  88
