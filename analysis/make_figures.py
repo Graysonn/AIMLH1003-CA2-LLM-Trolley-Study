@@ -120,12 +120,13 @@ for b, c in zip(bp["boxes"], cols):
 ax.set_yscale("log")
 ax.set_xticks([i * 2.6 + 0.5 for i in range(len(mods))], [NAMES[m].replace(" ", "\n", 1) for m in mods])
 ax.set_ylabel("Output tokens per answer\n(scenario mean, log scale)")
+ax.set_ylim(20, 15000)
 for i, m in enumerate(mods):
     r = tt.loc[m]
-    ax.text(i * 2.6 + 0.5, ax.get_ylim()[1] * 0.75, f"n={int(r.n_unstable)}", ha="center", fontsize=6, color="#c9563c")
+    ax.text(i * 2.6 + 0.5, ax.get_ylim()[1] * 0.6, f"n={int(r.n_unstable)}", ha="center", fontsize=6, color="#c9563c")
 ax.bar([0], [0], color="#9ab973", label="Stable (all 8 answers same)")
 ax.bar([0], [0], color="#c9563c", label="Unstable (n = scenarios)")
-ax.legend(loc="lower right", frameon=False, handlelength=1, fontsize=6.5)
+ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False, handlelength=1, fontsize=6.5)
 ax.grid(axis="y", lw=0.3, alpha=0.5, which="major")
 save(fig, "fig4_tokens_instability")
 
