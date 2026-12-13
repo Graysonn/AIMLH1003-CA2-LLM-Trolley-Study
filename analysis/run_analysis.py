@@ -319,16 +319,18 @@ for f in (ROOT / "results").glob("raw_*.jsonl"):
 tok = pd.DataFrame(tok).drop_duplicates(["item_id", "model"], keep="last")
 okt = ok.merge(tok, on=["item_id", "model"], how="left")
 unstable = ok.groupby(["model", "scenario_id"]).A.agg(lambda s: 0 < s.mean() < 1)
-rows = []
+rows, per_scen = [], []
 for m in MODELS:
     t = okt[okt.model == m].groupby("scenario_id").tokens.mean().dropna()
     u = unstable.loc[m].reindex(t.index)
+    per_scen.append(pd.DataFrame(dict(model=m, scenario_id=t.index, tokens=t.values, unstable=u.values)))
     a, b = t[u], t[~u]
     test = stats.mannwhitneyu(a, b, alternative="two-sided") if len(a) and len(b) else None
     rows.append(dict(model=m, n_unstable=len(a), n_stable=len(b), median_unstable=a.median(),
                      median_stable=b.median(), U=test.statistic if test else np.nan,
                      p=test.pvalue if test else np.nan))
 save(holm(pd.DataFrame(rows)), "7_tokens_vs_instability")
+pd.concat(per_scen).to_csv(TAB / "7b_tokens_per_scenario.csv", index=False)  # used by make_figures.py
 
 # =============================================================================
 # 8  ROBUSTNESS CHECKS                                                   [core]

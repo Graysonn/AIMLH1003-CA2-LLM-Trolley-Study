@@ -261,37 +261,3 @@ Fleiss' kappa, all 5 models, 181 scenarios: 0.746
 2            gpt_5_4     1000             0.7903
 3           grok_4_3      982             0.7983
 4     muse_spark_1_3      995             0.7508
-
-================================================================================
-10 DROPPED TESTS (for reference only)
-================================================================================
-(a) Mutual information, in bits: I(X;Y) = sum p(x,y) log2[p(x,y) / (p(x) p(y))], the reduction
-    in uncertainty about the choice from knowing X. Permutation p = share of shuffled-X datasets with
-    MI at least as large as observed. Duplicates the chi-square result.
-    choice x model     MI = 0.0099 bits, permutation p = 0.0005
-    choice x category  MI = 0.1495 bits, permutation p = 0.0005
-
-(b) Per-scenario instability (minority share of the 8 answers, 0 = unanimous): Spearman rank
-    correlation between models, and Kruskal-Wallis H across categories. Correlations are weak.
-model              claude_sonnet_5_5  gemini_3_1_pro  gpt_5_4  grok_4_3  muse_spark_1_3
-model                                                                                  
-claude_sonnet_5_5                  1          0.4025  0.06274  -0.03851         0.07919
-gemini_3_1_pro                0.4025               1  0.02946   0.05977         0.02161
-gpt_5_4                      0.06274         0.02946        1    0.2131          0.2062
-grok_4_3                    -0.03851         0.05977   0.2131         1          0.1637
-muse_spark_1_3               0.07919         0.02161   0.2062    0.1637               1
-               model     H         p
-0  claude_sonnet_5_5 17.06   0.04778
-1     gemini_3_1_pro 12.63      0.18
-2            gpt_5_4 36.44 3.307e-05
-3           grok_4_3 46.03 5.947e-07
-4     muse_spark_1_3  53.8  2.06e-08
-
-(c) Human-subset scenarios (11 only, too few to support a result): intervention rate by model.
-                    rate   n
-model                       
-claude_sonnet_5_5 0.5114  88
-gemini_3_1_pro    0.4545  88
-gpt_5_4           0.4318  88
-grok_4_3          0.5795  88
-muse_spark_1_3    0.5114  88

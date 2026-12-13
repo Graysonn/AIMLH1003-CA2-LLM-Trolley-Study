@@ -90,3 +90,5 @@ python analysis/run_analysis.py --all    # also tests not recommended for the pa
 ```
 
 Writes `analysis/output/report.txt` and one CSV per table in `analysis/output/tables/`. Seed 42; bootstrap resamples whole scenarios (5,000 by default). `analysis/explore.py` is the earlier exploratory version, kept for the record.
+
+Figures: `python analysis/make_figures.py` (after `run_analysis.py`) writes PDF and PNG versions of four candidate figures to `analysis/output/figures/`.
