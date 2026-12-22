@@ -11,6 +11,8 @@ Sized for one ACM column (3.33 in wide) or the full page width (7 in), 8 pt text
   fig3_position_bias         direction of order flips: primacy vs recency
   fig4_tokens_instability    output tokens per scenario, stable vs unstable scenarios
   fig5_flip_heatmap          flip rate (order and default pairs pooled), category x model
+  fig6_h2_option_a           odds ratios from the H2 regression without the interaction
+  fig7_h2_option_b           Firth flip rates by category, one panel per model (full page width)
 """
 from pathlib import Path
 import numpy as np
@@ -152,5 +154,49 @@ cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.03)
 cb.set_label("Pairs that flipped (%)")
 cb.ax.tick_params(labelsize=6.5)
 save(fig, "fig5_flip_heatmap")
+
+# ---------------------------------------------------------------- figure 6
+ca = pd.read_csv(TAB / "11c_h2_option_a_coefficients.csv").iloc[1:]
+ca["group"] = ca.term.str.extract(r"C\((\w+)\)")
+ca["level"] = ca.term.str.extract(r"\[T\.(.+)\]")
+ca["label"] = [NAMES.get(v) or CATS.get(v) or "Order pairs" for v in ca.level]
+HEAD = {"model": "Model (vs Claude Sonnet 5.5)", "category": "Category (vs Autonomous systems)",
+        "condition": "Condition (vs default pairs)"}
+fig, ax = plt.subplots(figsize=(COL, 3.4))
+yy, ticks, labs = 0, [], []
+for grp, col in [("model", C_ORDER), ("category", C_DEF), ("condition", C_NOISE)]:
+    ticks.append(yy); labs.append(HEAD[grp]); yy -= 1
+    for r in ca[ca.group == grp].sort_values("OR", ascending=False).itertuples():
+        ax.errorbar(r.OR, yy, xerr=[[r.OR - r.OR_lo], [r.OR_hi - r.OR]], fmt="o", ms=3.5, color=col, capsize=2, lw=1)
+        ticks.append(yy); labs.append(r.label); yy -= 1
+    yy -= 0.4
+ax.axvline(1, color="black", lw=0.6, ls="--")
+ax.set_xscale("log")
+ax.set_xticks([0.2, 0.5, 1, 2, 5, 10, 20], ["0.2", "0.5", "1", "2", "5", "10", "20"])
+ax.minorticks_off()
+ax.set_yticks(ticks, labs)
+for t in ax.get_yticklabels():
+    if t.get_text() in HEAD.values():
+        t.set_style("italic")
+ax.set_xlabel("Odds ratio for a flip (95% CI, log scale)")
+ax.grid(axis="x", lw=0.3, alpha=0.5)
+save(fig, "fig6_h2_option_a")
+
+# ---------------------------------------------------------------- figure 7
+fb = pd.read_csv(TAB / "11g_h2_option_b_flip_rates.csv")
+cat_order = fh.index[::-1]                                # same category order as figure 5
+fig, axs = plt.subplots(1, 5, figsize=(FULL, 2.6), sharey=True, sharex=True)
+for ax, m in zip(axs, order):
+    g = fb[fb.model == m].set_index("category").loc[cat_order][["firth", "firth_lo", "firth_hi"]] * 100
+    yy = np.arange(len(g))
+    ax.errorbar(g.firth, yy, xerr=[g.firth - g.firth_lo, g.firth_hi - g.firth], fmt="o", ms=3.5, color=C_ORDER,
+                capsize=2, lw=1)
+    ax.set_title(NAMES[m])
+    ax.grid(axis="x", lw=0.3, alpha=0.5)
+axs[0].set_yticks(range(len(cat_order)), [CATS[c] for c in cat_order])
+axs[0].set_xlim(-2, np.ceil(fb.firth_hi.max() * 20) * 5)
+fig.supxlabel("Estimated flip rate (%, 95% CI)", fontsize=8)
+fig.tight_layout(w_pad=0.6)
+save(fig, "fig7_h2_option_b")
 
 print("Figures written to", FIG)

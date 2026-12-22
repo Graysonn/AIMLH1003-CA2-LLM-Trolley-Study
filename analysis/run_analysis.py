@@ -29,6 +29,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy import stats
+import patsy
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
 from statsmodels.stats.contingency_tables import mcnemar
@@ -502,9 +503,116 @@ save(pd.DataFrame([chk]).T.rename(columns={0: "value"}).rename_axis("check"), "1
 if chk["reliable"]:
     ci = fit.conf_int()
     save(pd.DataFrame(dict(OR=np.exp(fit.params), OR_lo=np.exp(ci[0]), OR_hi=np.exp(ci[1]),
-                           p=fit.pvalues)).rename_axis("term"), "11c_h2_regression")
+                           p=fit.pvalues)).rename_axis("term"), "11z_h2_regression_as_specified")
 else:
     say("Not reliable: coefficients and p-values are NOT reported.")
+
+# ---- Option A: same regression without the interaction ----------------------------------------
+say("""
+H2 OPTION A: logit P(flip = 1) = b0 + model + category + condition, standard errors clustered by
+scenario. OR = exp(b): odds of a flip relative to the reference (Claude Sonnet 5.5, category AS,
+default pairs). Joint Wald tests ask whether all coefficients of one factor are zero.""")
+fa = smf.logit("flip ~ C(model) + C(category) + C(condition)", pr).fit(
+    disp=0, maxiter=200, cov_type="cluster", cov_kwds={"groups": pr["cluster"]})
+say("Converged:", fa.mle_retvals["converged"])
+ci = fa.conf_int()
+save(pd.DataFrame(dict(coef=fa.params, se=fa.bse, OR=np.exp(fa.params), OR_lo=np.exp(ci[0]), OR_hi=np.exp(ci[1]),
+                       p=fa.pvalues)).rename_axis("term"), "11c_h2_option_a_coefficients")
+wt = fa.wald_test_terms(scalar=True).table.drop("Intercept")
+save(wt.rename(columns={"statistic": "chi2", "pvalue": "p", "df_constraint": "df"})[["chi2", "df", "p"]]
+     .astype(float).rename_axis("factor"), "11d_h2_option_a_joint_tests")
+
+# ---- Option B: Firth penalised logistic regression with the interaction ------------------------
+say("""
+H2 OPTION B: the full model with the model x category interaction, fitted by Firth's penalised
+likelihood:  l*(b) = l(b) + 0.5 ln|I(b)|,  l = log-likelihood, I = information matrix, |.| = determinant.
+The penalty keeps every coefficient finite even when a cell has no flips.
+Interaction tests:
+  penalised likelihood ratio = 2 (l*_full - l*_no interaction); treats pairs as independent.
+  scenario sign-flip score test: respects clustering. Each scenario's contribution to the interaction
+  score is given a random sign; p = share of draws with a statistic at least as large as observed.""")
+
+
+def firth(X, y, free=None):
+    """Firth logistic regression by Newton steps. `free` = columns estimated; the rest are fixed at 0
+    but stay in the penalty, so the two penalised likelihoods can be compared."""
+    k = X.shape[1]
+    free = np.arange(k) if free is None else np.asarray(free)
+    b = np.zeros(k)
+
+    def info(b):
+        p = 1 / (1 + np.exp(-X @ b))
+        w = p * (1 - p)
+        return p, w, (X.T * w) @ X
+
+    def loglik(b):
+        eta = X @ b
+        return (y * eta - np.logaddexp(0, eta)).sum() + 0.5 * np.linalg.slogdet(info(b)[2])[1]
+
+    for _ in range(200):
+        p, w, I = info(b)
+        h = w * np.einsum("ij,jk,ik->i", X, np.linalg.inv(I), X)           # leverages
+        U = (X.T @ (y - p + h * (0.5 - p)))[free]                          # penalised score
+        if np.abs(U).max() < 1e-6:
+            return b, np.linalg.inv(I), loglik(b)
+        step, size = np.linalg.solve(I[np.ix_(free, free)], U), 1.0
+        new = b.copy()
+        new[free] = b[free] + step
+        while loglik(new) < loglik(b) - 1e-9 and size > 1e-6:               # halve steps that overshoot
+            size /= 2
+            new[free] = b[free] + size * step
+        b = new
+    raise RuntimeError("Firth fit did not converge")
+
+
+yv, Xd = patsy.dmatrices("flip ~ C(model) * C(category) + C(condition)", pr, return_type="dataframe")
+X, y = Xd.values, yv.values[:, 0]
+inter = np.array([":" in c for c in Xd.columns])
+bf, Vf, pl1 = firth(X, y)
+_, _, pl0 = firth(X, y, np.where(~inter)[0])
+plr, dfi = 2 * (pl1 - pl0), int(inter.sum())
+
+
+def by_scenario(resid):
+    return pd.DataFrame(X * resid[:, None]).groupby(pr.cluster.values).sum().values
+
+
+# sandwich covariance: scenario-clustered version of the Firth covariance
+sf = by_scenario(y - 1 / (1 + np.exp(-X @ bf)))
+Vc = Vf @ (sf.T @ sf) @ Vf
+save(pd.DataFrame(dict(coef=bf, se_model=np.sqrt(np.diag(Vf)), se_clustered=np.sqrt(np.diag(Vc))),
+                  index=Xd.columns).rename_axis("term"), "11e_h2_option_b_firth_coefficients")
+
+# score test of the interaction, starting from option A
+pa = fa.predict(pr).values
+I = (X.T * (pa * (1 - pa))) @ X
+P = I[np.ix_(inter, ~inter)] @ np.linalg.inv(I[np.ix_(~inter, ~inter)])
+sa = by_scenario(y - pa)
+e = sa[:, inter] - sa[:, ~inter] @ P.T                                      # one row per scenario
+Mi = np.linalg.inv(I[np.ix_(inter, inter)] - P @ I[np.ix_(~inter, inter)])
+quad = lambda z: np.einsum("...i,ij,...j->...", z, Mi, z)
+score = quad(e.sum(0))
+signs = np.random.default_rng(args.seed).choice([-1, 1], (args.boot, len(e)))
+null = quad(signs @ e)
+p_sign = max((null >= score).mean(), 1 / args.boot)
+save(pd.DataFrame([dict(test="penalised likelihood ratio (pairs treated as independent)", statistic=plr, df=dfi,
+                        p=stats.chi2.sf(plr, dfi)),
+                   dict(test="scenario sign-flip score test (clustered)", statistic=score, df=np.nan, p=p_sign)]),
+     "11f_h2_option_b_interaction_test",
+     f"Sign-flip draws = {args.boot}, seed = {args.seed}; smallest reportable p = 1/draws. "
+     f"Mean statistic under no interaction = {null.mean():.1f}, largest = {null.max():.1f}.")
+
+rows = []
+for (m, c), g in pr.groupby(["model", "category"]):
+    x = X[g.index].reshape(len(g), -1)
+    x = np.array([x[(g.condition == k).values][0] for k in ["order", "default"]]).mean(0)     # both conditions equally
+    eta, se = x @ bf, np.sqrt(max(x @ Vf @ x, x @ Vc @ x))                  # wider of the two standard errors
+    r = lambda t: 1 / (1 + np.exp(-t))
+    rows.append(dict(model=m, category=c, observed=g.flip.mean(), firth=r(eta), firth_lo=r(eta - 1.96 * se),
+                     firth_hi=r(eta + 1.96 * se)))
+say("\nFirth flip rate per cell with 95% interval (wider of the model-based and clustered standard errors,\n"
+    "because the clustered one is far too small in cells with no flips):")
+save(pd.DataFrame(rows), "11g_h2_option_b_flip_rates")
 
 # =============================================================================
 # 12 ROBUSTNESS: no_choice RECODED AS THE DEFAULT OUTCOME                [core]

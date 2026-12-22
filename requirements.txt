@@ -7,3 +7,5 @@ scipy
 statsmodels
 scikit-learn
 matplotlib
+patsy
+jupyter             # to open analysis/CA2_analysis.ipynb

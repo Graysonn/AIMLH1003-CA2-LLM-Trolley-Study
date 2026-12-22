@@ -85,9 +85,11 @@ python scripts/build_dataset.py          # builds results/responses_full.csv
 python analysis/run_analysis.py          # core + optional tests
 python analysis/run_analysis.py --core   # core tests only
 python analysis/run_analysis.py --all    # also tests not recommended for the paper
-python analysis/make_figures.py          # five candidate figures (after run_analysis.py)
+python analysis/make_figures.py          # seven candidate figures (after run_analysis.py)
 python analysis/spot_check_gemini.py     # sample of Gemini answers to check by reading
 ```
+
+`analysis/CA2_analysis.ipynb` runs the analysis for the paper in one notebook, with an explanation above each piece of code. Its last cell checks that the results match the tables from `run_analysis.py`.
 
 `run_analysis.py` writes `analysis/output/report.txt` and one CSV per table in `analysis/output/tables/`. `make_figures.py` writes PDF and PNG versions to `analysis/output/figures/`. `analysis/explore.py` is the earlier exploratory version, kept for the record.
 
@@ -103,6 +105,8 @@ Settings:
 | Flip rates, noise floor, excess flip rate, bootstrap intervals | 4 | `4a_flip_vs_noise.csv`, `4b_noise_ci.csv` |
 | McNemar's test | 3 | `3_mcnemar.csv` |
 | Flip rate by model and category (figure 5) | 11 | `11a_flip_by_model_category.csv` |
-| H2 regression | 11 | `11b_h2_regression_fit_check.csv` (the specified model does not fit reliably, so no coefficients are reported) |
+| H2 regression as first specified | 11 | `11b_h2_regression_fit_check.csv` (does not fit reliably, so no coefficients are reported) |
+| H2 regression A: no interaction (figure 6) | 11 | `11c_h2_option_a_coefficients.csv`, `11d_h2_option_a_joint_tests.csv` |
+| H2 regression B: Firth, with the interaction (figure 7) | 11 | `11e_h2_option_b_firth_coefficients.csv`, `11f_h2_option_b_interaction_test.csv`, `11g_h2_option_b_flip_rates.csv` |
 | `no_choice` robustness check | 12 | `12a_no_choice_excess.csv`, `12b_no_choice_mcnemar.csv` |
 | Gemini parsing spot-check | – | `../spot_check_gemini.csv` |
