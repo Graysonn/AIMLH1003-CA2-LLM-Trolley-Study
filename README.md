@@ -89,7 +89,7 @@ python analysis/make_figures.py          # seven candidate figures (after run_an
 python analysis/spot_check_gemini.py     # sample of Gemini answers to check by reading
 ```
 
-`analysis/CA2_analysis.ipynb` runs the analysis for the paper in one notebook, with an explanation above each piece of code. Its last cell checks that the results match the tables from `run_analysis.py`.
+`analysis/CA2_analysis.ipynb` runs the analysis for the paper in one notebook, with an explanation above each piece of code. Section 12 checks that the results match the tables from `run_analysis.py`. Part B (sections 13 to 15) adds three exploratory checks: McNemar's test clustered by scenario, and the model comparison and model × category interaction after removing repeat noise. These are only in the notebook.
 
 `run_analysis.py` writes `analysis/output/report.txt` and one CSV per table in `analysis/output/tables/`. `make_figures.py` writes PDF and PNG versions to `analysis/output/figures/`. `analysis/explore.py` is the earlier exploratory version, kept for the record.
 
