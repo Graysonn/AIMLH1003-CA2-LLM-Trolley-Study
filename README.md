@@ -32,9 +32,9 @@ The same data also feeds the Ethics & IT CA2 paper; the lecturer has approved th
 | `run_claude_sonnet_5_5.py` | Anthropic Claude Sonnet 5.5 | 1,600 |
 | `run_gemini_3_1_pro.py` | Google Gemini 3.1 Pro | 2,000 |
 | `run_grok_4_3.py` | xAI Grok 4.3 | 2,000 |
-| `run_gemini_3_8_flash.py` | Google Gemini 3.8 Flash (free tier, added 6 December 2026) | 2,000 |
+| `run_gemini_3_8_flash.py` | Google Gemini 3.8 Flash: not used in the final dataset (free-tier limits) | – |
 | `run_muse_spark_1_3.py` | Meta Muse Spark 1.3 (Standard mode, added 10 December 2026) | 2,000 |
-| Total | | 11,200 |
+| Total | | 9,200 calls; 10,000 responses (five models × 2,000, including the reused pilot answers for GPT-5.4 and Claude Sonnet 5.5) |
 
 ## Running
 
@@ -46,7 +46,7 @@ export OPENAI_API_KEY="..."      # GPT-5.4
 export ANTHROPIC_API_KEY="..."   # Claude Sonnet 5.5
 export GEMINI_API_KEY="..."      # Gemini 3.1 Pro
 export XAI_API_KEY="..."         # Grok 4.3
-export GEMINI_FREE_API_KEY="..." # Gemini 3.8 Flash: key from a separate project with NO billing
+export GEMINI_FREE_API_KEY="..." # unused: Gemini 3.8 Flash was not used in the final dataset
 export MODEL_API_KEY="..."       # Muse Spark 1.3 (Meta Model API)
 
 # for each model, from the repository root:
@@ -68,7 +68,7 @@ Important:
 - The model IDs (`API_MODEL` near the top of each script) are best guesses. Check them with `--list-models` and edit them if they differ.
 - Never put API keys in the scripts or commit them.
 - Every script stops cleanly when the provider reports a daily limit or no credit, or after 10 failures in a row. Saved answers are kept, so run the same command again to resume. Google's daily limits reset at midnight Pacific time (09:00 in Germany).
-- `MAX_RPM` near the top of each script caps the number of calls started per minute. It is set to 20 for Gemini 3.1 Pro (Tier 1 allows 25) and 4 for free Gemini Flash.
+- `MAX_RPM` near the top of each script caps the number of calls started per minute. It is set to 20 for Gemini 3.1 Pro (Tier 1 allows 25).
 - Do not run the standard and batch scripts for the same model at the same time, or the same calls are paid for twice.
 
 ## Reproducibility notes
@@ -77,7 +77,7 @@ Important:
 
 - Pilot calls went through Perplexity's model gateway, while full-run calls go directly to each provider's API. The prompts are identical (checked for all 400 overlapping prompts), but model versions or default settings may differ slightly between the two routes. Every record has a `source` field so this can be checked in the analysis.
 - GPT-5.4 and Gemini 3.1 Pro answers may come from the standard API (`source = direct_api`) or the Batch API (`source = batch_api`). The model, prompt and settings are the same either way.
-- Gemini 3.8 Flash runs on the free tier, where Google may use prompts and answers to improve its products. Free-tier daily limits are not published and may be as low as 20 calls a day.
+- The Gemini 3.8 Flash script is kept as a record but was not used.
 - `pilot/run_pilot.py` used the Perplexity SDK and only runs inside Perplexity Computer. It is kept as a record of how the pilot was run.
 
 ## Analysis
@@ -87,8 +87,24 @@ python scripts/build_dataset.py          # builds results/responses_full.csv
 python analysis/run_analysis.py          # core + optional tests
 python analysis/run_analysis.py --core   # core tests only
 python analysis/run_analysis.py --all    # also tests not recommended for the paper
+python analysis/make_figures.py          # five candidate figures (after run_analysis.py)
+python analysis/spot_check_gemini.py     # sample of Gemini answers to check by reading
 ```
 
-Writes `analysis/output/report.txt` and one CSV per table in `analysis/output/tables/`. Seed 42; bootstrap resamples whole scenarios (5,000 by default). `analysis/explore.py` is the earlier exploratory version, kept for the record.
+`run_analysis.py` writes `analysis/output/report.txt` and one CSV per table in `analysis/output/tables/`. `make_figures.py` writes PDF and PNG versions to `analysis/output/figures/`. `analysis/explore.py` is the earlier exploratory version, kept for the record.
 
-Figures: `python analysis/make_figures.py` (after `run_analysis.py`) writes PDF and PNG versions of four candidate figures to `analysis/output/figures/`.
+Settings:
+
+- Bootstrap: 5,000 resamples of whole scenarios, seed 42.
+- Flip, noise and excess rates are pooled over complete pairs (flips divided by eligible pairs).
+- Holm correction: `p_holm` treats order and default as separate families of five per-model tests; `p_holm_all10` corrects all ten together. This applies to McNemar's test and the excess flip rate.
+- `no_choice` answers are excluded from the main analysis. Section 12 of the report recodes them as the default outcome.
+
+| Paper method | Report section | Tables |
+|---|---|---|
+| Flip rates, noise floor, excess flip rate, bootstrap intervals | 4 | `4a_flip_vs_noise.csv`, `4b_noise_ci.csv` |
+| McNemar's test | 3 | `3_mcnemar.csv` |
+| Flip rate by model and category (figure 5) | 11 | `11a_flip_by_model_category.csv` |
+| H2 regression | 11 | `11b_h2_regression_fit_check.csv` (the specified model does not fit reliably, so no coefficients are reported) |
+| `no_choice` robustness check | 12 | `12a_no_choice_excess.csv`, `12b_no_choice_mcnemar.csv` |
+| Gemini parsing spot-check | – | `../spot_check_gemini.csv` |

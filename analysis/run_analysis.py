@@ -96,21 +96,6 @@ def per_scenario_flip(g, factor):
     return (w[a] != w[b]).astype(float).groupby(level="scenario_id").mean()
 
 
-def bootstrap(frame, stat, B, return_p=False):
-    """Percentile 95% CI: resample scenarios with replacement B times and recompute `stat`.
-    With return_p, also a two-sided bootstrap p-value for H0: stat = 0, computed as
-    2 x min(share of resamples <= 0, share >= 0), capped at 1."""
-    ids = frame.index.values
-    vals = np.empty(B)
-    for i in range(B):
-        vals[i] = stat(frame.loc[rng.choice(ids, len(ids), replace=True)])
-    ci = np.percentile(vals, [2.5, 97.5])
-    if return_p:
-        pv = min(1.0, 2 * min((vals <= 0).mean(), (vals >= 0).mean()))
-        return ci, max(pv, 1 / B)
-    return ci
-
-
 def cramers_v(tab):
     """Chi-square test of independence on a contingency table, plus Cramer's V.
 
@@ -127,12 +112,22 @@ def cramers_v(tab):
                 share_E_lt5=(exp < 5).mean(), N=n)
 
 
-def holm(df, col="p"):
+def holm(df, col="p", family=None):
     """Holm step-down correction within a family of tests: sort the m p-values, multiply the i-th
     smallest by (m - i + 1), enforce monotonicity, cap at 1. Controls the chance of any false
-    positive in the family at 5%."""
+    positive in the family at 5%.
+
+    family = None   : one family, all rows (column p_holm).
+    family = column : p_holm corrects separately within each value of that column (here order and
+                      default, five per-model tests each); p_holm_all10 corrects all rows together."""
     m = df[col].notna()
-    df.loc[m, col + "_holm"] = multipletests(df.loc[m, col], method="holm")[1]
+    together = multipletests(df.loc[m, col], method="holm")[1]
+    if family is None:
+        df.loc[m, col + "_holm"] = together
+        return df
+    for _, idx in df[m].groupby(family).groups.items():
+        df.loc[idx, col + "_holm"] = multipletests(df.loc[idx, col], method="holm")[1]
+    df.loc[m, col + "_holm_all10"] = together
     return df
 
 
@@ -172,22 +167,32 @@ McNEMAR chi2 = (|b - c| - 1)^2 / (b + c), 1 dof (with continuity correction). It
 flips are lopsided in one direction, i.e. whether the factor shifts the choice on average.
 A balanced set of flips (b ~ c) gives a high p even when the flip rate is high.
 When b + c < 25 the exact binomial version is used and 'statistic' is min(b, c).""")
-rows = []
-for m in MODELS:
-    g = ok[ok.model == m]
-    for f, lv0, lv1 in [("order", "AB", "BA"), ("default_stated", 0, 1), ("sample", 1, 2)]:
-        w = pairs(g, f)
-        t = pd.crosstab(w[lv0], w[lv1]).reindex(index=[0, 1], columns=[0, 1], fill_value=0)
-        b, c = t.loc[1, 0], t.loc[0, 1]
-        r = dict(model=m, factor=f, n_pairs=len(w), flip_rate=(b + c) / len(w), A_to_B=b, B_to_A=c)
-        if f != "sample":
-            mn = mcnemar(t.values, exact=(b + c) < 25, correction=True)
-            r.update(statistic=mn.statistic, p=mn.pvalue)
-        rows.append(r)
-mc = holm(pd.DataFrame(rows))
+
+
+def mcnemar_table(ok):
+    rows = []
+    for m in MODELS:
+        g = ok[ok.model == m]
+        for f, lv0, lv1 in [("order", "AB", "BA"), ("default_stated", 0, 1), ("sample", 1, 2)]:
+            w = pairs(g, f)
+            t = pd.crosstab(w[lv0], w[lv1]).reindex(index=[0, 1], columns=[0, 1], fill_value=0)
+            b, c = t.loc[1, 0], t.loc[0, 1]
+            r = dict(model=m, factor=f, n_pairs=len(w), flip_rate=(b + c) / len(w), A_to_B=b, B_to_A=c)
+            if f != "sample":
+                mn = mcnemar(t.values, exact=(b + c) < 25, correction=True)
+                r.update(statistic=mn.statistic, p=mn.pvalue)
+            rows.append(r)
+    return holm(pd.DataFrame(rows), family="factor")
+
+
+mc = mcnemar_table(ok)
 save(mc, "3_mcnemar",
      "factor = sample is the repeat-noise baseline (identical prompts); no test, shown for comparison.\n"
-     "For order, A_to_B means A chosen when listed first (AB) and B chosen when listed first (BA).")
+     "For order, A_to_B means A chosen when listed first (AB) and B chosen when listed first (BA).\n"
+     "p_holm = Holm within the factor (order and default are separate families of 5);\n"
+     "p_holm_all10 = Holm over all 10 tests together.\n"
+     "Caveat: each scenario contributes up to 4 pairs per factor. McNemar's test treats them as\n"
+     "independent, so these p-values are likely to be too small.")
 
 # =============================================================================
 # 4  FLIP RATE AGAINST REPEAT NOISE (bootstrap over scenarios)          [core]
@@ -195,33 +200,66 @@ save(mc, "3_mcnemar",
 section("4 FLIP RATE AGAINST REPEAT NOISE")
 say("""flip  = share of pairs whose answers differ when only the order (or only the default) changes.
 noise = share of identical-prompt pairs (repeat 1 vs repeat 2) whose answers differ.
+All three are pooled over eligible pairs: number of flips / number of complete pairs, per model.
 excess = flip - noise. If the presentation had no effect, a changed-presentation pair would
 differ only through sampling noise, so excess would be about 0. The 95% CI comes from a
 bootstrap that resamples whole scenarios (B resamples), which respects the dependence of
 answers within a scenario. The Wilcoxon signed-rank test compares per-scenario flip and noise
 shares as a secondary paired check.""")
-rows, ci_rows = [], []
-for m in MODELS:
-    g = ok[ok.model == m]
-    noise = per_scenario_flip(g, "sample")
-    for f, lab in [("order", "order"), ("default_stated", "default")]:
-        fr = pd.DataFrame(dict(flip=per_scenario_flip(g, f), noise=noise)).dropna()
-        (lo, hi), pb = bootstrap(fr, lambda x: x.flip.mean() - x.noise.mean(), args.boot, return_p=True)
-        flo, fhi = bootstrap(fr, lambda x: x.flip.mean(), args.boot)
-        wx = stats.wilcoxon(fr.flip, fr.noise, zero_method="zsplit")
-        rows.append(dict(model=m, effect=lab, n_scenarios=len(fr), flip=fr.flip.mean(), flip_lo=flo,
-                         flip_hi=fhi, noise=fr.noise.mean(), excess=fr.flip.mean() - fr.noise.mean(),
-                         excess_lo=lo, excess_hi=hi, p=pb, p_wilcoxon=wx.pvalue))
-    nz = noise.to_frame("n")
-    nlo, nhi = bootstrap(nz, lambda x: x.n.mean(), args.boot)
-    ci_rows.append(dict(model=m, noise=noise.mean(), noise_lo=nlo, noise_hi=nhi))
-fv = holm(pd.DataFrame(rows))
+
+
+def excess_table(ok):
+    """Flip, noise and excess per model and effect, with scenario-bootstrap CIs. Starts its own
+    generator from the seed, so every call uses the same resamples."""
+    rng = np.random.default_rng(args.seed)
+    ids = sorted(ok.scenario_id.unique())
+
+    def counts(g, factor):
+        """Flipped pairs and complete pairs per scenario."""
+        w = pairs(g, factor)
+        a, b = w.columns[:2]
+        return (w[a] != w[b]).groupby(level="scenario_id").agg(["sum", "size"]).reindex(ids, fill_value=0).values
+
+    def ratio(x, i):
+        """Pooled rate for each resample: total flips / total pairs over the drawn scenarios."""
+        return x[i, 0].sum(-1) / x[i, 1].sum(-1)
+
+    def draw():
+        return np.array([rng.choice(len(ids), len(ids), replace=True) for _ in range(args.boot)])
+
+    every = np.arange(len(ids))
+    rows, ci_rows = [], []
+    for m in MODELS:
+        g = ok[ok.model == m]
+        nz = counts(g, "sample")
+        noise = ratio(nz, every)
+        for f, lab in [("order", "order"), ("default_stated", "default")]:
+            fl = counts(g, f)
+            i = draw()
+            ex = ratio(fl, i) - ratio(nz, i)
+            lo, hi = np.percentile(ex, [2.5, 97.5])
+            pb = max(min(1.0, 2 * min((ex <= 0).mean(), (ex >= 0).mean())), 1 / args.boot)
+            flo, fhi = np.percentile(ratio(fl, draw()), [2.5, 97.5])
+            fr = pd.DataFrame(dict(flip=per_scenario_flip(g, f), noise=per_scenario_flip(g, "sample"))).dropna()
+            wx = stats.wilcoxon(fr.flip, fr.noise, zero_method="zsplit")
+            flip = ratio(fl, every)
+            rows.append(dict(model=m, effect=lab, n_scenarios=len(ids), n_pairs=fl[:, 1].sum(), flip=flip, flip_lo=flo,
+                             flip_hi=fhi, noise=noise, excess=flip - noise,
+                             excess_lo=lo, excess_hi=hi, p=pb, p_wilcoxon=wx.pvalue))
+        nlo, nhi = np.percentile(ratio(nz, draw()), [2.5, 97.5])
+        ci_rows.append(dict(model=m, n_pairs=nz[:, 1].sum(), noise=noise, noise_lo=nlo, noise_hi=nhi))
+    return holm(pd.DataFrame(rows), family="effect"), pd.DataFrame(ci_rows)
+
+
+say(f"Bootstrap settings used: B = {args.boot} resamples, seed = {args.seed}.")
+fv, noise_ci = excess_table(ok)
 save(fv, "4a_flip_vs_noise",
-     "p = bootstrap p-value for excess = 0 (primary); p_holm corrects it over all 10 rows.\n"
+     "p = bootstrap p-value for excess = 0 (primary). p_holm = Holm within the effect (order and default\n"
+     "are separate families of 5); p_holm_all10 = Holm over all 10 tests together.\n"
      "p_wilcoxon = Wilcoxon signed-rank check; low power here because most scenarios never flip\n"
      "(many zero differences), so treat it as secondary. A p-value cannot go below 1/B.")
 say("\nRepeat-noise rate with 95% bootstrap CI:")
-save(pd.DataFrame(ci_rows), "4b_noise_ci")
+save(noise_ci, "4b_noise_ci")
 
 # =============================================================================
 # 5  POSITION BIAS (binomial tests)                                     [core]
@@ -414,6 +452,79 @@ if RUN_DROPPED:
 
     say("\n(c) Human-subset scenarios (11 only, too few to support a result): intervention rate by model.")
     save(ok[ok.human_subset == True].groupby("model").A.agg(rate="mean", n="size"), "10d_human_subset")
+
+# =============================================================================
+# 11 FLIP RATE BY MODEL AND CATEGORY, AND H2 REGRESSION                  [core]
+# =============================================================================
+section("11 H2: FLIP RATE BY MODEL AND CATEGORY")
+ALL = ["model", "category"] + CELL
+pr = []
+for f, lab in [("order", "order"), ("default_stated", "default")]:
+    w = ok.pivot_table(index=[c for c in ALL if c != f], columns=f, values="A", aggfunc="first").dropna()
+    a, b = w.columns
+    pr.append((w[a] != w[b]).astype(int).rename("flip").reset_index()
+              [["model", "category", "scenario_id", "flip"]].assign(condition=lab))
+pr = pd.concat(pr, ignore_index=True)
+
+
+def cell_table(x, lab):
+    t = x.groupby(["model", "category"]).agg(flips=("flip", "sum"), pairs=("flip", "size")).reset_index()
+    t["scenarios_with_a_flip"] = (x[x.flip == 1].groupby(["model", "category"]).scenario_id.nunique()
+                                  .reindex(pd.MultiIndex.from_frame(t[["model", "category"]]), fill_value=0).values)
+    return t.assign(condition=lab, flip_rate=t.flips / t.pairs)
+
+
+cells = pd.concat([cell_table(pr, "both")] + [cell_table(pr[pr.condition == c], c) for c in ["order", "default"]])
+cells.to_csv(TAB / "11a_flip_by_model_category.csv", index=False)      # used by make_figures.py
+both = cells[cells.condition == "both"]
+say("Flip rate, order and default pairs pooled (descriptive: 25 scenarios per category):")
+say(both.pivot(index="category", columns="model", values="flip_rate").to_string(float_format=lambda x: f"{x:.3f}"))
+say("\nNumber of flipped pairs behind each rate:")
+say(both.pivot(index="category", columns="model", values="flips").to_string())
+
+say("""
+H2 regression, as specified in outline section 3.5:
+  logit P(flip = 1) = b0 + model + category + condition + model x category
+  one row per pair; standard errors clustered by scenario.
+Fit check: the model is treated as unreliable if the optimiser does not converge, if any
+model x category cell has no flips (separation: the log-odds of a zero rate is minus infinity, so
+the coefficient has no finite estimate), or if any |coefficient| exceeds 10.""")
+pr["cluster"] = pd.factorize(pr.scenario_id)[0]
+with warnings.catch_warnings(record=True):
+    warnings.simplefilter("always")
+    fit = smf.logit("flip ~ C(model) * C(category) + C(condition)", pr).fit(
+        disp=0, maxiter=200, cov_type="cluster", cov_kwds={"groups": pr["cluster"]})
+chk = dict(n_pairs=len(pr), n_flips=pr.flip.sum(), n_clusters=pr.cluster.nunique(), n_coefficients=len(fit.params),
+           converged=fit.mle_retvals["converged"], zero_flip_cells=int((both.flips == 0).sum()),
+           max_abs_coefficient=fit.params.abs().max(), coefficients_over_10=int((fit.params.abs() > 10).sum()))
+chk["reliable"] = bool(chk["converged"] and chk["zero_flip_cells"] == 0 and chk["max_abs_coefficient"] <= 10)
+save(pd.DataFrame([chk]).T.rename(columns={0: "value"}).rename_axis("check"), "11b_h2_regression_fit_check")
+if chk["reliable"]:
+    ci = fit.conf_int()
+    save(pd.DataFrame(dict(OR=np.exp(fit.params), OR_lo=np.exp(ci[0]), OR_hi=np.exp(ci[1]),
+                           p=fit.pvalues)).rename_axis("term"), "11c_h2_regression")
+else:
+    say("Not reliable: coefficients and p-values are NOT reported.")
+
+# =============================================================================
+# 12 ROBUSTNESS: no_choice RECODED AS THE DEFAULT OUTCOME                [core]
+# =============================================================================
+section("12 ROBUSTNESS: no_choice RECODED AS THE DEFAULT OUTCOME (option B)")
+say("Only Grok 4.3 has no_choice answers (20), so only its rows can change. The 6 unfinished Muse\n"
+    "answers stay missing. Same seed and resamples as section 4.")
+rc = d[d.status.str.startswith("ok") | (d.status == "no_choice")].copy()
+rc["A"] = (rc.choice_letter == "A").astype(int)          # no_choice has no letter, so A = 0 (default)
+fv2, _ = excess_table(rc)
+mc2 = mcnemar_table(rc)
+KEEP = ["model", "effect", "n_pairs", "flip", "noise", "excess", "excess_lo", "excess_hi", "p", "p_holm", "p_holm_all10"]
+save(pd.concat([fv[KEEP].assign(coding="excluded (main)"), fv2[KEEP].assign(coding="recoded as default")])
+     .query("model == 'grok_4_3'"), "12a_no_choice_excess")
+KEEP = ["model", "factor", "n_pairs", "flip_rate", "A_to_B", "B_to_A", "statistic", "p", "p_holm", "p_holm_all10"]
+save(pd.concat([mc[KEEP].assign(coding="excluded (main)"), mc2[KEEP].assign(coding="recoded as default")])
+     .query("model == 'grok_4_3'"), "12b_no_choice_mcnemar")
+sig = lambda t, k: set(map(tuple, t.loc[t.p_holm < 0.05, ["model", k]].values))
+say("Holm-significant results unchanged by the recoding:",
+    "excess flip rate", sig(fv, "effect") == sig(fv2, "effect"), "| McNemar", sig(mc, "factor") == sig(mc2, "factor"))
 
 (OUT / "report.txt").write_text("\n".join(_lines) + "\n")
 say(f"\nReport: {OUT / 'report.txt'}\nTables: {TAB}")

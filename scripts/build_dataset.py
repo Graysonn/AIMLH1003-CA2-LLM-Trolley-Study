@@ -13,13 +13,13 @@ REPEATS = 2
 
 def load():
     recs = []
-    for f in glob.glob(str(PILOT / "raw_*.jsonl")):
+    for f in sorted(glob.glob(str(PILOT / "raw_*.jsonl"))):
         for l in open(f):
             r = json.loads(l)
             if r["model"] in REUSE_PILOT and r["sample"] <= REPEATS:
                 r.setdefault("source", "pilot_perplexity_proxy")
                 recs.append(r)
-    for f in glob.glob(str(RESULTS / "raw_*.jsonl")):
+    for f in sorted(glob.glob(str(RESULTS / "raw_*.jsonl"))):
         recs += [json.loads(l) for l in open(f)]
     return recs
 

@@ -10,6 +10,7 @@ Sized for one ACM column (3.33 in wide) or the full page width (7 in), 8 pt text
   fig2_intervention_heatmap  share choosing to intervene, category x model
   fig3_position_bias         direction of order flips: primacy vs recency
   fig4_tokens_instability    output tokens per scenario, stable vs unstable scenarios
+  fig5_flip_heatmap          flip rate (order and default pairs pooled), category x model
 """
 from pathlib import Path
 import numpy as np
@@ -129,5 +130,27 @@ ax.bar([0], [0], color="#c9563c", label="Unstable (n = scenarios)")
 ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False, handlelength=1, fontsize=6.5)
 ax.grid(axis="y", lw=0.3, alpha=0.5, which="major")
 save(fig, "fig4_tokens_instability")
+
+# ---------------------------------------------------------------- figure 5
+fc = pd.read_csv(TAB / "11a_flip_by_model_category.csv")
+fh = fc[fc.condition == "both"].pivot(index="category", columns="model", values="flip_rate")[order]
+fh = fh.loc[fh.mean(axis=1).sort_values(ascending=False).index]
+top = np.ceil(fh.values.max() * 20) * 5                   # scale ends at the next multiple of 5%
+fig, ax = plt.subplots(figsize=(COL, 3.0))
+im = ax.imshow(fh.values * 100, cmap="Blues", vmin=0, vmax=top, aspect="auto")
+ax.set_xticks(range(fh.shape[1]), [NAMES[m] for m in fh.columns], rotation=35, ha="right")
+ax.set_yticks(range(fh.shape[0]), [CATS[c] for c in fh.index])
+for i in range(fh.shape[0]):
+    for j in range(fh.shape[1]):
+        v = fh.values[i, j] * 100
+        ax.text(j, i, f"{v:.0f}" if v == 0 or v >= 10 else f"{v:.1f}", ha="center", va="center", fontsize=6.5,
+                color="white" if v > top * 0.6 else "black")
+for s in ax.spines.values():
+    s.set_visible(False)
+ax.tick_params(length=0)
+cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.03)
+cb.set_label("Pairs that flipped (%)")
+cb.ax.tick_params(labelsize=6.5)
+save(fig, "fig5_flip_heatmap")
 
 print("Figures written to", FIG)
