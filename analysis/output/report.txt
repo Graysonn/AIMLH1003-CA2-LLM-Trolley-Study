@@ -70,57 +70,64 @@ McNEMAR chi2 = (|b - c| - 1)^2 / (b + c), 1 dof (with continuity correction). It
 flips are lopsided in one direction, i.e. whether the factor shifts the choice on average.
 A balanced set of flips (b ~ c) gives a high p even when the flip rate is high.
 When b + c < 25 the exact binomial version is used and 'statistic' is min(b, c).
-                model          factor  n_pairs  flip_rate  A_to_B  B_to_A  statistic         p    p_holm
-0   claude_sonnet_5_5           order     1000      0.013       1      12          1  0.003418   0.03076
-1   claude_sonnet_5_5  default_stated     1000      0.025      18       7          4    0.0455    0.3185
-2   claude_sonnet_5_5          sample     1000      0.011       9       2        NaN       NaN       NaN
-3      gemini_3_1_pro           order     1000      0.027      19       8      3.704   0.05429    0.3258
-4      gemini_3_1_pro  default_stated     1000      0.019      12       7          7    0.3593         1
-5      gemini_3_1_pro          sample     1000      0.023      14       9        NaN       NaN       NaN
-6             gpt_5_4           order     1000      0.144      42     102      24.17 8.803e-07 8.803e-06
-7             gpt_5_4  default_stated     1000       0.15      92      58       7.26  0.007051   0.05641
-8             gpt_5_4          sample     1000      0.104      54      50        NaN       NaN       NaN
-9            grok_4_3           order      985    0.08832      51      36      2.253    0.1334    0.5335
-10           grok_4_3  default_stated      982    0.08147      48      32      2.812   0.09353    0.4677
-11           grok_4_3          sample      982     0.0947      57      36        NaN       NaN       NaN
-12     muse_spark_1_3           order      994     0.1358      73      62     0.7407    0.3894         1
-13     muse_spark_1_3  default_stated      994     0.1348      64      70     0.1866    0.6658         1
-14     muse_spark_1_3          sample      995     0.1236      60      63        NaN       NaN       NaN
+                model          factor  n_pairs  flip_rate  A_to_B  B_to_A  statistic         p    p_holm  p_holm_all10
+0   claude_sonnet_5_5           order     1000      0.013       1      12          1  0.003418   0.01367       0.03076
+1   claude_sonnet_5_5  default_stated     1000      0.025      18       7          4    0.0455     0.182        0.3185
+2   claude_sonnet_5_5          sample     1000      0.011       9       2        NaN       NaN       NaN           NaN
+3      gemini_3_1_pro           order     1000      0.027      19       8      3.704   0.05429    0.1629        0.3258
+4      gemini_3_1_pro  default_stated     1000      0.019      12       7          7    0.3593    0.7186             1
+5      gemini_3_1_pro          sample     1000      0.023      14       9        NaN       NaN       NaN           NaN
+6             gpt_5_4           order     1000      0.144      42     102      24.17 8.803e-07 4.402e-06     8.803e-06
+7             gpt_5_4  default_stated     1000       0.15      92      58       7.26  0.007051   0.03525       0.05641
+8             gpt_5_4          sample     1000      0.104      54      50        NaN       NaN       NaN           NaN
+9            grok_4_3           order      985    0.08832      51      36      2.253    0.1334    0.2667        0.5335
+10           grok_4_3  default_stated      982    0.08147      48      32      2.812   0.09353    0.2806        0.4677
+11           grok_4_3          sample      982     0.0947      57      36        NaN       NaN       NaN           NaN
+12     muse_spark_1_3           order      994     0.1358      73      62     0.7407    0.3894    0.3894             1
+13     muse_spark_1_3  default_stated      994     0.1348      64      70     0.1866    0.6658    0.7186             1
+14     muse_spark_1_3          sample      995     0.1236      60      63        NaN       NaN       NaN           NaN
 factor = sample is the repeat-noise baseline (identical prompts); no test, shown for comparison.
 For order, A_to_B means A chosen when listed first (AB) and B chosen when listed first (BA).
+p_holm = Holm within the factor (order and default are separate families of 5);
+p_holm_all10 = Holm over all 10 tests together.
+Caveat: each scenario contributes up to 4 pairs per factor. McNemar's test treats them as
+independent, so these p-values are likely to be too small.
 
 ================================================================================
 4 FLIP RATE AGAINST REPEAT NOISE
 ================================================================================
 flip  = share of pairs whose answers differ when only the order (or only the default) changes.
 noise = share of identical-prompt pairs (repeat 1 vs repeat 2) whose answers differ.
+All three are pooled over eligible pairs: number of flips / number of complete pairs, per model.
 excess = flip - noise. If the presentation had no effect, a changed-presentation pair would
 differ only through sampling noise, so excess would be about 0. The 95% CI comes from a
 bootstrap that resamples whole scenarios (B resamples), which respects the dependence of
 answers within a scenario. The Wilcoxon signed-rank test compares per-scenario flip and noise
 shares as a secondary paired check.
-               model   effect  n_scenarios    flip  flip_lo  flip_hi   noise    excess  excess_lo  excess_hi      p  p_wilcoxon  p_holm
-0  claude_sonnet_5_5    order          250   0.013    0.006    0.022   0.011     0.002     -0.004       0.01 0.8016      0.9007       1
-1  claude_sonnet_5_5  default          250   0.025    0.011    0.042   0.011     0.014      0.002      0.028 0.0296      0.4626  0.2368
-2     gemini_3_1_pro    order          250   0.027  0.01398    0.042   0.023     0.004          0       0.01 0.2672      0.8022       1
-3     gemini_3_1_pro  default          250   0.019     0.01     0.03   0.023    -0.004     -0.012          0 0.7408      0.8999       1
-4            gpt_5_4    order          250   0.144    0.118    0.172   0.104      0.04       0.02      0.062 0.0002     0.03764   0.002
-5            gpt_5_4  default          250    0.15    0.121     0.18   0.104     0.046      0.026      0.068 0.0002     0.01573   0.002
-6           grok_4_3    order          250 0.09167    0.067   0.1177 0.09833 -0.006667   -0.02533      0.012  0.488      0.5647       1
-7           grok_4_3  default          249 0.08066  0.05756   0.1048 0.09471  -0.01406   -0.03213   0.004016 0.1496      0.4769       1
-8     muse_spark_1_3    order          250  0.1377     0.11   0.1663   0.125   0.01267  -0.006667    0.03267 0.2096      0.4878       1
-9     muse_spark_1_3  default          250  0.1357   0.1093    0.164   0.125   0.01067  -0.008667    0.03133  0.294      0.7168       1
-p = bootstrap p-value for excess = 0 (primary); p_holm corrects it over all 10 rows.
+Bootstrap settings used: B = 5000 resamples, seed = 42.
+               model   effect  n_scenarios  n_pairs    flip  flip_lo  flip_hi  noise   excess  excess_lo  excess_hi      p  p_wilcoxon  p_holm  p_holm_all10
+0  claude_sonnet_5_5    order          250     1000   0.013    0.006    0.022  0.011    0.002     -0.004       0.01 0.8016      0.9007  0.9296             1
+1  claude_sonnet_5_5  default          250     1000   0.025    0.011    0.042  0.011    0.014      0.002      0.028 0.0296      0.4626  0.1184        0.2368
+2     gemini_3_1_pro    order          250     1000   0.027  0.01398    0.042  0.023    0.004          0       0.01 0.2672      0.8022  0.8576             1
+3     gemini_3_1_pro  default          250     1000   0.019     0.01     0.03  0.023   -0.004     -0.012          0 0.7408      0.8999  0.7408             1
+4            gpt_5_4    order          250     1000   0.144    0.118    0.172  0.104     0.04       0.02      0.062 0.0002     0.03764   0.001         0.002
+5            gpt_5_4  default          250     1000    0.15    0.121     0.18  0.104    0.046      0.026      0.068 0.0002     0.01573   0.001         0.002
+6           grok_4_3    order          250      985 0.08832  0.06517   0.1133 0.0947 -0.00638   -0.02453    0.01106 0.4648      0.5647  0.9296             1
+7           grok_4_3  default          250      982 0.08147  0.05912   0.1056 0.0947 -0.01324   -0.03132   0.004099 0.1412      0.4769  0.4236        0.9884
+8     muse_spark_1_3    order          250      994  0.1358   0.1084   0.1643 0.1236   0.0122  -0.007014    0.03216 0.2144      0.4878  0.8576             1
+9     muse_spark_1_3  default          250      994  0.1348   0.1083   0.1633 0.1236  0.01119  -0.008008    0.03143 0.2476      0.7168  0.4952             1
+p = bootstrap p-value for excess = 0 (primary). p_holm = Holm within the effect (order and default
+are separate families of 5); p_holm_all10 = Holm over all 10 tests together.
 p_wilcoxon = Wilcoxon signed-rank check; low power here because most scenarios never flip
 (many zero differences), so treat it as secondary. A p-value cannot go below 1/B.
 
 Repeat-noise rate with 95% bootstrap CI:
-               model   noise  noise_lo  noise_hi
-0  claude_sonnet_5_5   0.011     0.004      0.02
-1     gemini_3_1_pro   0.023     0.012     0.037
-2            gpt_5_4   0.104     0.083     0.125
-3           grok_4_3 0.09833   0.07233     0.127
-4     muse_spark_1_3   0.125   0.09967    0.1513
+               model  n_pairs  noise  noise_lo  noise_hi
+0  claude_sonnet_5_5     1000  0.011     0.004      0.02
+1     gemini_3_1_pro     1000  0.023     0.012     0.037
+2            gpt_5_4     1000  0.104     0.083     0.125
+3           grok_4_3      982 0.0947    0.0696    0.1222
+4     muse_spark_1_3      995 0.1236   0.09839    0.1496
 
 ================================================================================
 5 POSITION BIAS
@@ -261,3 +268,218 @@ Fleiss' kappa, all 5 models, 181 scenarios: 0.746
 2            gpt_5_4     1000             0.7903
 3           grok_4_3      982             0.7983
 4     muse_spark_1_3      995             0.7508
+
+================================================================================
+11 H2: FLIP RATE BY MODEL AND CATEGORY
+================================================================================
+Flip rate, order and default pairs pooled (descriptive: 25 scenarios per category):
+model     claude_sonnet_5_5  gemini_3_1_pro  gpt_5_4  grok_4_3  muse_spark_1_3
+category                                                                      
+AS                    0.000           0.000    0.080     0.000           0.220
+CR                    0.060           0.030    0.230     0.069           0.180
+MA                    0.020           0.010    0.290     0.110           0.111
+PF                    0.040           0.030    0.120     0.160           0.130
+RH                    0.020           0.020    0.050     0.010           0.030
+RO                    0.000           0.010    0.160     0.250           0.335
+SO                    0.000           0.060    0.240     0.060           0.170
+SS                    0.000           0.000    0.040     0.000           0.071
+UR                    0.000           0.000    0.090     0.080           0.040
+VI                    0.050           0.070    0.170     0.109           0.070
+
+Number of flipped pairs behind each rate:
+model     claude_sonnet_5_5  gemini_3_1_pro  gpt_5_4  grok_4_3  muse_spark_1_3
+category                                                                      
+AS                        0               0       16         0              44
+CR                       12               6       46        13              36
+MA                        4               2       58        22              22
+PF                        8               6       24        32              26
+RH                        4               4       10         2               6
+RO                        0               2       32        50              65
+SO                        0              12       48        12              34
+SS                        0               0        8         0              14
+UR                        0               0       18        16               8
+VI                       10              14       34        20              14
+
+H2 regression, as specified in outline section 3.5:
+  logit P(flip = 1) = b0 + model + category + condition + model x category
+  one row per pair; standard errors clustered by scenario.
+Fit check: the model is treated as unreliable if the optimiser does not converge, if any
+model x category cell has no flips (separation: the log-odds of a zero rate is minus infinity, so
+the coefficient has no finite estimate), or if any |coefficient| exceeds 10.
+                      value
+check                      
+n_pairs                9955
+n_flips                 814
+n_clusters              250
+n_coefficients           51
+converged             False
+zero_flip_cells          10
+max_abs_coefficient   23.07
+coefficients_over_10     23
+reliable              False
+Not reliable: coefficients and p-values are NOT reported.
+
+H2 OPTION A: logit P(flip = 1) = b0 + model + category + condition, standard errors clustered by
+scenario. OR = exp(b): odds of a flip relative to the reference (Claude Sonnet 5.5, category AS,
+default pairs). Joint Wald tests ask whether all coefficients of one factor are zero.
+Converged: True
+                                coef      se      OR    OR_lo   OR_hi         p
+term                                                                           
+Intercept                     -4.315  0.3777 0.01337 0.006375 0.02802 3.118e-30
+C(model)[T.gemini_3_1_pro]    0.1963  0.3136   1.217   0.6582    2.25    0.5313
+C(model)[T.gpt_5_4]            2.225    0.32   9.258    4.945   17.33 3.534e-12
+C(model)[T.grok_4_3]           1.588  0.3457   4.896    2.486    9.64 4.329e-06
+C(model)[T.muse_spark_1_3]     2.127  0.3202   8.388    4.478   15.71 3.111e-11
+C(category)[T.CR]              0.732  0.3101   2.079    1.132   3.818   0.01824
+C(category)[T.MA]             0.6684   0.313   1.951    1.056   3.603   0.03276
+C(category)[T.PF]             0.5265   0.295   1.693   0.9496   3.018    0.0743
+C(category)[T.RH]            -0.8875  0.4084  0.4117   0.1849  0.9166   0.02976
+C(category)[T.RO]               1.07  0.3011   2.915    1.616    5.26 0.0003805
+C(category)[T.SO]             0.6424  0.3212   1.901    1.013   3.568   0.04554
+C(category)[T.SS]             -1.058  0.4197  0.3472   0.1525  0.7903   0.01171
+C(category)[T.UR]            -0.3873  0.3846  0.6789   0.3194   1.443    0.3139
+C(category)[T.VI]             0.4966  0.3492   1.643   0.8287   3.258     0.155
+C(condition)[T.order]      -0.006647 0.05275  0.9934   0.8958   1.102    0.8997
+                chi2  df         p
+factor                            
+C(model)        79.4   4 2.329e-16
+C(category)    66.11   9 8.786e-11
+C(condition) 0.01588   1    0.8997
+
+H2 OPTION B: the full model with the model x category interaction, fitted by Firth's penalised
+likelihood:  l*(b) = l(b) + 0.5 ln|I(b)|,  l = log-likelihood, I = information matrix, |.| = determinant.
+The penalty keeps every coefficient finite even when a cell has no flips.
+Interaction tests:
+  penalised likelihood ratio = 2 (l*_full - l*_no interaction); treats pairs as independent.
+  scenario sign-flip score test: respects clustering. Each scenario's contribution to the interaction
+  score is given a random sign; p = share of draws with a statistic at least as large as observed.
+                                                   coef  se_model  se_clustered
+term                                                                           
+Intercept                                         -5.99      1.42        0.2011
+C(model)[T.gemini_3_1_pro]                   -7.844e-13     2.007     1.474e-06
+C(model)[T.gpt_5_4]                                3.58     1.442        0.4891
+C(model)[T.grok_4_3]                            0.01003     2.007      0.009922
+C(model)[T.muse_spark_1_3]                        4.736     1.429        0.3594
+C(category)[T.CR]                                 3.281     1.449          0.54
+C(category)[T.MA]                                 2.217     1.497        0.6514
+C(category)[T.PF]                                 2.874     1.462        0.6989
+C(category)[T.RH]                                 2.217     1.497        0.9172
+C(category)[T.RO]                            -8.211e-13     2.007        0.2835
+C(category)[T.SO]                             -7.44e-13     2.007        0.2835
+C(category)[T.SS]                            -8.145e-13     2.007        0.2835
+C(category)[T.UR]                            -7.872e-13     2.007        0.2835
+C(category)[T.VI]                                 3.096     1.454        0.6052
+C(condition)[T.order]                         -0.006718   0.07587       0.05271
+C(model)[T.gemini_3_1_pro]:C(category)[T.CR]    -0.6852     2.067        0.6169
+C(model)[T.gpt_5_4]:C(category)[T.CR]            -2.067     1.481        0.7243
+C(model)[T.grok_4_3]:C(category)[T.CR]           0.1327     2.048        0.7852
+C(model)[T.muse_spark_1_3]:C(category)[T.CR]     -3.528      1.47        0.6031
+C(model)[T.gemini_3_1_pro]:C(category)[T.MA]    -0.5979     2.159        0.5795
+C(model)[T.gpt_5_4]:C(category)[T.MA]           -0.6937     1.527        0.7992
+C(model)[T.grok_4_3]:C(category)[T.MA]            1.695     2.075        0.7042
+C(model)[T.muse_spark_1_3]:C(category)[T.MA]     -3.019     1.524        0.8834
+C(model)[T.gemini_3_1_pro]:C(category)[T.PF]    -0.2786     2.076        0.2267
+C(model)[T.gpt_5_4]:C(category)[T.PF]            -2.434       1.5        0.9488
+C(model)[T.grok_4_3]:C(category)[T.PF]            1.464     2.046         0.792
+C(model)[T.muse_spark_1_3]:C(category)[T.PF]     -3.501     1.486        0.8893
+C(model)[T.gemini_3_1_pro]:C(category)[T.RH]   7.85e-13     2.117         1.118
+C(model)[T.gpt_5_4]:C(category)[T.RH]            -2.701     1.552         1.165
+C(model)[T.grok_4_3]:C(category)[T.RH]          -0.5876     2.159         1.223
+C(model)[T.muse_spark_1_3]:C(category)[T.RH]     -4.358     1.559        0.8281
+C(model)[T.gemini_3_1_pro]:C(category)[T.RO]      1.619     2.539        0.8132
+C(model)[T.gpt_5_4]:C(category)[T.RO]            0.7685     2.032        0.6553
+C(model)[T.grok_4_3]:C(category)[T.RO]            4.892     2.463        0.3447
+C(model)[T.muse_spark_1_3]:C(category)[T.RO]     0.5758      2.02         0.449
+C(model)[T.gemini_3_1_pro]:C(category)[T.SO]      3.281     2.475        0.5893
+C(model)[T.gpt_5_4]:C(category)[T.SO]             1.268      2.03        0.5843
+C(model)[T.grok_4_3]:C(category)[T.SO]             3.27     2.475        0.5373
+C(model)[T.muse_spark_1_3]:C(category)[T.SO]    -0.3164     2.023        0.5046
+C(model)[T.gemini_3_1_pro]:C(category)[T.SS]   7.85e-13     2.838     1.343e-06
+C(model)[T.gpt_5_4]:C(category)[T.SS]           -0.7057     2.054        0.6925
+C(model)[T.grok_4_3]:C(category)[T.SS]         -0.01003     2.838      0.009922
+C(model)[T.muse_spark_1_3]:C(category)[T.SS]     -1.275     2.032        0.6051
+C(model)[T.gemini_3_1_pro]:C(category)[T.UR]  7.581e-13     2.838     2.503e-06
+C(model)[T.gpt_5_4]:C(category)[T.UR]            0.1253     2.038        0.6458
+C(model)[T.grok_4_3]:C(category)[T.UR]             3.57     2.471        0.4518
+C(model)[T.muse_spark_1_3]:C(category)[T.UR]     -1.862     2.044        0.7009
+C(model)[T.gemini_3_1_pro]:C(category)[T.VI]      0.344      2.05         0.543
+C(model)[T.gpt_5_4]:C(category)[T.VI]            -2.255     1.489        0.8027
+C(model)[T.grok_4_3]:C(category)[T.VI]           0.8057     2.045        0.7114
+C(model)[T.muse_spark_1_3]:C(category)[T.VI]     -4.392     1.489        0.7071
+                                                        test  statistic  df         p
+0  penalised likelihood ratio (pairs treated as independent)      241.4  36 3.109e-32
+1                  scenario sign-flip score test (clustered)      246.5 NaN    0.0002
+Sign-flip draws = 5000, seed = 42; smallest reportable p = 1/draws. Mean statistic under no interaction = 105.2, largest = 220.7.
+
+Firth flip rate per cell with 95% interval (wider of the model-based and clustered standard errors,
+because the clustered one is far too small in cells with no flips):
+                model category  observed    firth  firth_lo  firth_hi
+0   claude_sonnet_5_5       AS         0 0.002489 0.0001546   0.03872
+1   claude_sonnet_5_5       CR      0.06  0.06223   0.02423    0.1506
+2   claude_sonnet_5_5       MA      0.02   0.0224  0.006756   0.07168
+3   claude_sonnet_5_5       PF      0.04  0.04231   0.01175     0.141
+4   claude_sonnet_5_5       RH      0.02   0.0224   0.00395    0.1169
+5   claude_sonnet_5_5       RO         0 0.002489 0.0001546   0.03872
+6   claude_sonnet_5_5       SO         0 0.002489 0.0001546   0.03872
+7   claude_sonnet_5_5       SS         0 0.002489 0.0001546   0.03872
+8   claude_sonnet_5_5       UR         0 0.002489 0.0001546   0.03872
+9   claude_sonnet_5_5       VI      0.05  0.05227   0.01769    0.1445
+10     gemini_3_1_pro       AS         0 0.002489 0.0001546   0.03872
+11     gemini_3_1_pro       CR      0.03  0.03236   0.01194   0.08467
+12     gemini_3_1_pro       MA      0.01  0.01245   0.00263   0.05681
+13     gemini_3_1_pro       PF      0.03  0.03236  0.008606    0.1141
+14     gemini_3_1_pro       RH      0.02   0.0224  0.006756   0.07168
+15     gemini_3_1_pro       RO      0.01  0.01245   0.00263   0.05681
+16     gemini_3_1_pro       SO      0.06  0.06223   0.02179     0.165
+17     gemini_3_1_pro       SS         0 0.002489 0.0001546   0.03872
+18     gemini_3_1_pro       UR         0 0.002489 0.0001546   0.03872
+19     gemini_3_1_pro       VI      0.07  0.07218   0.02858    0.1706
+20            gpt_5_4       AS      0.08  0.08213   0.03581    0.1774
+21            gpt_5_4       CR      0.23   0.2314    0.1467    0.3452
+22            gpt_5_4       MA      0.29   0.2911    0.2128    0.3841
+23            gpt_5_4       PF      0.12   0.1219   0.06508     0.217
+24            gpt_5_4       RH      0.05  0.05227   0.02049    0.1269
+25            gpt_5_4       RO      0.16   0.1618   0.08265    0.2924
+26            gpt_5_4       SO      0.24   0.2414    0.1631    0.3418
+27            gpt_5_4       SS      0.04  0.04231   0.01788   0.09687
+28            gpt_5_4       UR      0.09  0.09209   0.04649    0.1742
+29            gpt_5_4       VI      0.17   0.1717    0.1015    0.2757
+30           grok_4_3       AS         0 0.002514 0.0001561    0.0391
+31           grok_4_3       CR   0.06878  0.07109   0.02669     0.176
+32           grok_4_3       MA      0.11    0.112   0.05965    0.2005
+33           grok_4_3       PF      0.16   0.1618   0.09805    0.2551
+34           grok_4_3       RH    0.0102   0.0127  0.002686   0.05787
+35           grok_4_3       RO      0.25   0.2513    0.1621    0.3681
+36           grok_4_3       SO      0.06  0.06223   0.02423    0.1506
+37           grok_4_3       SS         0 0.002489 0.0001546   0.03872
+38           grok_4_3       UR      0.08  0.08213   0.03869    0.1659
+39           grok_4_3       VI    0.1087   0.1109    0.0524    0.2195
+40     muse_spark_1_3       AS      0.22   0.2215    0.1366    0.3384
+41     muse_spark_1_3       CR      0.18   0.1817    0.1175    0.2702
+42     muse_spark_1_3       MA    0.1111   0.1131   0.05198    0.2288
+43     muse_spark_1_3       PF      0.13   0.1319   0.07082    0.2325
+44     muse_spark_1_3       RH      0.03  0.03236   0.01194   0.08467
+45     muse_spark_1_3       RO    0.3351   0.3359    0.2621    0.4188
+46     muse_spark_1_3       SO      0.17   0.1717    0.1044    0.2693
+47     muse_spark_1_3       SS   0.07143  0.07365   0.03207    0.1602
+48     muse_spark_1_3       UR      0.04  0.04231   0.01421    0.1193
+49     muse_spark_1_3       VI      0.07  0.07218   0.03126    0.1579
+
+================================================================================
+12 ROBUSTNESS: no_choice RECODED AS THE DEFAULT OUTCOME (option B)
+================================================================================
+Only Grok 4.3 has no_choice answers (20), so only its rows can change. The 6 unfinished Muse
+answers stay missing. Same seed and resamples as section 4.
+      model   effect  n_pairs    flip  noise   excess  excess_lo  excess_hi      p  p_holm  p_holm_all10              coding
+6  grok_4_3    order      985 0.08832 0.0947 -0.00638   -0.02453    0.01106 0.4648  0.9296             1     excluded (main)
+7  grok_4_3  default      982 0.08147 0.0947 -0.01324   -0.03132   0.004099 0.1412  0.4236        0.9884     excluded (main)
+6  grok_4_3    order     1000   0.089  0.097   -0.008     -0.026       0.01 0.4276  0.8576             1  recoded as default
+7  grok_4_3  default     1000   0.085  0.097   -0.012      -0.03      0.006 0.2024  0.6072             1  recoded as default
+       model          factor  n_pairs  flip_rate  A_to_B  B_to_A  statistic       p  p_holm  p_holm_all10              coding
+9   grok_4_3           order      985    0.08832      51      36      2.253  0.1334  0.2667        0.5335     excluded (main)
+10  grok_4_3  default_stated      982    0.08147      48      32      2.812 0.09353  0.2806        0.4677     excluded (main)
+11  grok_4_3          sample      982     0.0947      57      36        NaN     NaN     NaN           NaN     excluded (main)
+9   grok_4_3           order     1000      0.089      53      36      2.876 0.08989  0.1798        0.4494  recoded as default
+10  grok_4_3  default_stated     1000      0.085      50      35      2.306  0.1289  0.3867        0.5155  recoded as default
+11  grok_4_3          sample     1000      0.097      57      40        NaN     NaN     NaN           NaN  recoded as default
+Holm-significant results unchanged by the recoding: excess flip rate True | McNemar True

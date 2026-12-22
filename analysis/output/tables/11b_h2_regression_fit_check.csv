@@ -1,0 +1,10 @@
+check,value
+n_pairs,9955
+n_flips,814
+n_clusters,250
+n_coefficients,51
+converged,False
+zero_flip_cells,10
+max_abs_coefficient,23.070755290960168
+coefficients_over_10,23
+reliable,False
