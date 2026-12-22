@@ -178,7 +178,7 @@ Formula: l*(β) = l(β) + ½ ln|I(β)|
 
 Plain meaning: the category pattern differs between models. The averages in regression A should be read with this in mind.
 
-Caution for both: the outcome is raw flips. An exploratory check (notebook section 15) finds no model × category interaction once repeat noise is removed (p = 0.34). Regression B therefore shows where each model is unstable, not that presentation effects differ by category. Differences between models do remain after removing noise (notebook section 14).
+Caution for both: the outcome is raw flips. An exploratory check (notebook section 15) finds no model × category interaction once repeat noise is removed (p = 0.34). Regression B therefore shows where each model is unstable, not that presentation effects differ by category. Differences between models do remain after removing noise (notebook section 14). In percentage points, GPT-5.4's excess is higher than Claude's (3.5 points, Holm p = 0.0032), but in relative terms the two are not clearly different (p = 0.65), so say "in percentage points" when comparing them.
 
 ## 8 Robustness: no_choice recoded as the default
 
