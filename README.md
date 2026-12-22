@@ -2,8 +2,6 @@
 
 Data collection and analysis for the AIML H1003 Data Analytics CA2 research paper (deadline 29 December 2026). The study asks whether LLMs' trolley-problem choices stay the same when only the presentation changes (the order of the options, or whether a default outcome is stated), and whether that stability differs by model and scenario category.
 
-The same data also feeds the Ethics & IT CA2 paper; the lecturer has approved this reuse.
-
 ## Repository layout
 
 | Path | Contents |
