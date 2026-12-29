@@ -18,7 +18,7 @@ Data collection and analysis for the AIML H1003 Data Analytics CA2 research pape
 
 ## Design
 
-- 250 scenarios: 25 per category, the 50 pilot scenarios plus 200 drawn at random (seed 42).
+- 250 scenarios, stratified by category: each of the 10 categories keeps its 5 pilot scenarios and adds 20 drawn at random (seed 42), giving 25 per category.
 - 2 option orders × 2 default conditions (with or without the default sentence) × 2 repeats.
 - Each call is a fresh conversation with no system prompt, and the model must choose option 1 or 2 (forced choice).
 - Sampling settings are left at provider defaults.
